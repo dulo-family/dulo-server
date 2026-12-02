@@ -120,4 +120,17 @@ public class UserPersistenceAdapter implements UserRepository {
         entity.setLastSignIn(user.lastSignIn());
         return toDomain(this.repository.saveAndFlush(entity));
     }
+
+    @Override
+    public void delete(final User user) {
+        final UserJpaEntity entity =
+                this.repository
+                        .findById(user.id().toString())
+                        .orElseThrow(() ->
+                                new ConcurrentModificationException(
+                                        "User", user.id(), user.version(), -1));
+        checkVersion(user, entity.getVersion());
+        this.repository.delete(entity);
+        this.repository.flush();
+    }
 }

@@ -22,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,8 +37,9 @@ import java.util.List;
 @Tag(
         name = "Users",
         description =
-                "Administration of the users: approve, disable, assign roles. Needs the"
-                        + " administration feature: view to read, edit to change.")
+                "Administration of the users: approve, disable, assign roles, delete. Needs the"
+                        + " administration feature: view to read, edit to change, delete to"
+                        + " delete.")
 @RestController
 @RequestMapping("/api/v1/admin/users")
 @SecurityRequirement(name = SecuritySchemes.OAUTH2)
@@ -163,5 +165,70 @@ class AdminUserController {
                         UserId.parse(id),
                         Versions.fromIfMatch(ifMatch),
                         request.toChange()));
+    }
+
+    @Operation(
+            summary = "Delete a user",
+            description =
+                    "Deletes a user who waits for approval or is disabled, with their roles, and"
+                            + " ends their sign-ins, so their refresh tokens stop working. An"
+                            + " active user must be disabled first. Nobody can delete themselves or"
+                            + " the root user. The change history keeps the user's earlier changes"
+                            + " and records the deletion. If the person signs in again, they get a"
+                            + " new account.")
+    @ApiResponse(responseCode = "204", description = "The user is deleted")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "The caller themselves or the root user. The problem type is `urn:dulo:problem:validation`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "No such user. The problem type is `urn:dulo:problem:not-found`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "The user is active; disable them first. The problem type is `urn:dulo:problem:user-active`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "412",
+            description =
+                    "The user changed since it was read. The problem type is `urn:dulo:problem:concurrent-modification`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(
+            responseCode = "428",
+            description =
+                    "If-Match is missing. The problem type is `urn:dulo:problem:precondition-required`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    @DeleteMapping(path = "/{id}")
+    ResponseEntity<Void> deleteUser(
+            final Principal principal,
+            @PathVariable final String id,
+            @Parameter(
+                            in = ParameterIn.HEADER,
+                            name = HttpHeaders.IF_MATCH,
+                            description = Versions.IF_MATCH_DESCRIPTION,
+                            required = true)
+                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    final @Nullable String ifMatch) {
+        this.users.deleteUser(
+                Callers.id(principal), UserId.parse(id), Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.noContent().build();
     }
 }

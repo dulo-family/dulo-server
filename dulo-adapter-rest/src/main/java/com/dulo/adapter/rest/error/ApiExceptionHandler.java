@@ -3,6 +3,7 @@ package com.dulo.adapter.rest.error;
 import com.dulo.adapter.rest.audit.ChangeEventResponse;
 import com.dulo.core.access.port.in.RoleExistsException;
 import com.dulo.core.access.port.in.RoleInUseException;
+import com.dulo.core.access.port.in.UserActiveException;
 import com.dulo.core.setup.port.in.InvalidSetupTokenException;
 import com.dulo.core.setup.port.in.SetupCompletedException;
 import com.dulo.core.shared.port.in.HasLinksException;
@@ -128,6 +129,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("users", e.users().stream().map(UserId::toString).toList());
         problem.setProperty("identityProviders", e.identityProviders());
         return problem;
+    }
+
+    @ExceptionHandler
+    ProblemDetail userActive(final UserActiveException e) {
+        return problem(HttpStatus.CONFLICT, ProblemTypes.USER_ACTIVE, "User active", e);
     }
 
     /** Lists the links, so the client can warn about what a confirmed restore leaves out. */

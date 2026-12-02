@@ -14,6 +14,7 @@ import com.dulo.core.event.service.EventService;
 import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.family.service.FamilyService;
 import com.dulo.core.identity.port.out.IdentityProvidersPort;
+import com.dulo.core.identity.port.out.SignInsPort;
 import com.dulo.core.identity.port.out.SigningKeyRepository;
 import com.dulo.core.identity.service.IdentityProviderService;
 import com.dulo.core.identity.service.SignInService;
@@ -209,8 +210,10 @@ public class CoreServicesConfiguration {
             final RoleRepository roles,
             final AccessPolicy accessPolicy,
             final ChangeRecorder recorder,
+            final SignInsPort signIns,
             final UnitOfWork unitOfWork) {
-        return new UserAdministrationService(users, roles, accessPolicy, recorder, unitOfWork);
+        return new UserAdministrationService(
+                users, roles, accessPolicy, recorder, signIns, unitOfWork);
     }
 
     @Bean

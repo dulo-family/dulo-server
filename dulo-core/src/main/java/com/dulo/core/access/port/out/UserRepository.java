@@ -32,4 +32,12 @@ public interface UserRepository {
      *     stale
      */
     User save(User user);
+
+    /**
+     * Deletes a user and their roles.
+     *
+     * @throws com.dulo.domain.shared.ConcurrentModificationException if {@code user.version()} is
+     *     stale
+     */
+    void delete(User user);
 }

@@ -65,13 +65,29 @@ public final class SignInAuthorizations implements OAuth2AuthorizationService {
      * @return how many were removed
      */
     public int removeSignedInWith(final Predicate<OidcIdToken> providerIdToken) {
+        return this.removeWhere(authorization ->
+                providerIdToken(authorization).filter(providerIdToken).isPresent());
+    }
+
+    /**
+     * Removes the authorizations of a Dulo user, from every sign-in.
+     *
+     * @param principalName the Dulo user id, the authorizations' principal name
+     * @return how many were removed
+     */
+    public int removeOf(final String principalName) {
+        return this.removeWhere(
+                authorization -> principalName.equals(authorization.getPrincipalName()));
+    }
+
+    private int removeWhere(final Predicate<OAuth2Authorization> condition) {
         int removed = 0;
         for (final String id : this.ids) {
             final OAuth2Authorization authorization = this.authorizations.findById(id);
             if (authorization == null) {
                 // Dropped by the in-memory store, e.g. an authorization request never completed.
                 this.ids.remove(id);
-            } else if (providerIdToken(authorization).filter(providerIdToken).isPresent()) {
+            } else if (condition.test(authorization)) {
                 this.remove(authorization);
                 removed++;
             }

@@ -102,7 +102,7 @@ abstract class AbstractApiIT {
      * #BACK_CHANNEL_USER}, signed with the provider's key.
      */
     private static final GenericContainer<?> IDP =
-            new GenericContainer<>("ghcr.io/navikt/mock-oauth2-server:6.1.5")
+            new GenericContainer<>("ghcr.io/navikt/mock-oauth2-server:7")
                     .withEnv(
                             "JSON_CONFIG",
                             """
@@ -607,6 +607,100 @@ abstract class AbstractApiIT {
                 .isEqualTo(400);
         assertThat(this.get("/api/v1/admin/users/" + UserId.newId(), admin).statusCode())
                 .isEqualTo(404);
+    }
+
+    @Test
+    void administratorsDeleteUsersWhoWaitOrAreDisabled() throws Exception {
+        this.completeSetupIfPending();
+        final String admin =
+                this.client().signIn("it-admin", "{\"groups\": [\"family-admins\"]}").accessToken();
+        final OAuthTestClient browser = this.client();
+        final OAuthTestClient.Tokens stranger = browser.signIn("it-stranger", "{}");
+        final String strangerId =
+                JSON.readTree(this.get("/api/v1/me", stranger.accessToken()).body())
+                        .path("id")
+                        .asString();
+        final String path = "/api/v1/admin/users/" + strangerId;
+        final HttpResponse<String> approved =
+                this.call(
+                        "PATCH",
+                        path,
+                        admin,
+                        "{\"status\": \"active\"}",
+                        "If-Match",
+                        this.get(path, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(approved.statusCode()).as(approved.body()).isEqualTo(200);
+        final String activeEtag = approved.headers().firstValue("ETag").orElseThrow();
+
+        // Active users are disabled first.
+        assertThat(this.call("DELETE", path, admin, null).statusCode()).isEqualTo(428);
+        final HttpResponse<String> active =
+                this.call("DELETE", path, admin, null, "If-Match", activeEtag);
+        assertThat(active.statusCode()).isEqualTo(409);
+        assertThat(problemType(active)).isEqualTo("urn:dulo:problem:user-active");
+        final HttpResponse<String> disabled =
+                this.call(
+                        "PATCH", path, admin, "{\"status\": \"disabled\"}", "If-Match", activeEtag);
+        assertThat(disabled.statusCode()).as(disabled.body()).isEqualTo(200);
+        final HttpResponse<String> stale =
+                this.call("DELETE", path, admin, null, "If-Match", activeEtag);
+        assertThat(stale.statusCode()).isEqualTo(412);
+
+        final HttpResponse<String> deleted =
+                this.call(
+                        "DELETE",
+                        path,
+                        admin,
+                        null,
+                        "If-Match",
+                        disabled.headers().firstValue("ETag").orElseThrow());
+
+        assertThat(deleted.statusCode()).as(deleted.body()).isEqualTo(204);
+        assertThat(this.get(path, admin).statusCode()).isEqualTo(404);
+        assertThat(
+                        JSON.readTree(this.get("/api/v1/admin/users", admin).body())
+                                .findValuesAsString("id"))
+                .doesNotContain(strangerId);
+        // Their tokens stop working: the access token at once, the refresh token for good.
+        final HttpResponse<String> me = this.get("/api/v1/me", stranger.accessToken());
+        assertThat(me.statusCode()).isEqualTo(401);
+        assertThat(problemType(me)).isEqualTo("urn:dulo:problem:unauthorized");
+        final HttpResponse<String> refresh =
+                browser.tokenRequest(
+                        Map.of(
+                                "grant_type",
+                                "refresh_token",
+                                "refresh_token",
+                                stranger.refreshToken(),
+                                "client_id",
+                                OAuthTestClient.CLIENT_ID));
+        assertThat(refresh.statusCode()).isEqualTo(400);
+        assertThat(refresh.body()).contains("invalid_grant");
+        // Their browser session is gone too, so the next authorization request goes to the
+        // provider, and signing in again makes a new account.
+        final HttpResponse<String> authorize =
+                browser.get(browser.authorizationUrl("x".repeat(43), null));
+        assertThat(authorize.headers().firstValue("Location").orElseThrow())
+                .endsWith("/oauth2/authorization/mock");
+        final String again = browser.signIn("it-stranger", "{}").accessToken();
+        final JsonNode newAccount = JSON.readTree(this.get("/api/v1/me", again).body());
+        assertThat(newAccount.path("id").asString()).isNotEqualTo(strangerId);
+        assertThat(newAccount.path("status").asString()).isEqualTo("pending");
+
+        // Nobody deletes themselves.
+        final String adminId =
+                JSON.readTree(this.get("/api/v1/me", admin).body()).path("id").asString();
+        final String adminPath = "/api/v1/admin/users/" + adminId;
+        final HttpResponse<String> self =
+                this.call(
+                        "DELETE",
+                        adminPath,
+                        admin,
+                        null,
+                        "If-Match",
+                        this.get(adminPath, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(self.statusCode()).isEqualTo(400);
+        assertThat(problemType(self)).isEqualTo("urn:dulo:problem:validation");
     }
 
     @Test

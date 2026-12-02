@@ -1,9 +1,11 @@
 package com.dulo.core.access.service;
 
 import com.dulo.core.access.port.in.ManageUsersUseCase;
+import com.dulo.core.access.port.in.UserActiveException;
 import com.dulo.core.access.port.out.RoleRepository;
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
+import com.dulo.core.identity.port.out.SignInsPort;
 import com.dulo.core.shared.port.out.UnitOfWork;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.access.AccessDeniedException;
@@ -31,6 +33,7 @@ public class UserAdministrationService implements ManageUsersUseCase {
     private final RoleRepository roles;
     private final AccessPolicy accessPolicy;
     private final ChangeRecorder recorder;
+    private final SignInsPort signIns;
     private final UnitOfWork unitOfWork;
 
     public UserAdministrationService(
@@ -38,12 +41,36 @@ public class UserAdministrationService implements ManageUsersUseCase {
             final RoleRepository roles,
             final AccessPolicy accessPolicy,
             final ChangeRecorder recorder,
+            final SignInsPort signIns,
             final UnitOfWork unitOfWork) {
         this.users = users;
         this.roles = roles;
         this.accessPolicy = accessPolicy;
         this.recorder = recorder;
+        this.signIns = signIns;
         this.unitOfWork = unitOfWork;
+    }
+
+    private static void checkVersion(final User user, final long expectedVersion) {
+        if (user.version() != expectedVersion) {
+            throw new ConcurrentModificationException(
+                    "User", user.id(), expectedVersion, user.version());
+        }
+    }
+
+    private static User withStatus(
+            final UserId caller, final User user, final @Nullable UserStatus status) {
+        if (status == null || status == user.status()) {
+            return user;
+        }
+        if (user.id().equals(caller)) {
+            // Disabling yourself locks you out; the next administrator would have to undo it.
+            throw new IllegalArgumentException("You can't change your own status");
+        }
+        if (user.root()) {
+            throw new IllegalArgumentException("The root user is always active");
+        }
+        return user.withStatus(status);
     }
 
     @Override
@@ -72,10 +99,7 @@ public class UserAdministrationService implements ManageUsersUseCase {
             final Actor actor =
                     this.accessPolicy.require(caller, Feature.ADMINISTRATION, Access.EDIT);
             final User user = this.find(id);
-            if (user.version() != expectedVersion) {
-                throw new ConcurrentModificationException(
-                        "User", id, expectedVersion, user.version());
-            }
+            checkVersion(user, expectedVersion);
             final Set<RoleKey> manualRoles = change.manualRoles();
             if (manualRoles != null) {
                 this.requireExisting(manualRoles);
@@ -83,7 +107,7 @@ public class UserAdministrationService implements ManageUsersUseCase {
             if (!actor.root()) {
                 this.requireWithinOwnPermissions(actor, user, manualRoles);
             }
-            final User withStatus = this.withStatus(caller, user, change.status());
+            final User withStatus = withStatus(caller, user, change.status());
             final User changed =
                     this.users.save(
                             manualRoles == null
@@ -94,19 +118,32 @@ public class UserAdministrationService implements ManageUsersUseCase {
         });
     }
 
-    private User withStatus(
-            final UserId caller, final User user, final @Nullable UserStatus status) {
-        if (status == null || status == user.status()) {
+    @Override
+    public void deleteUser(final UserId caller, final UserId id, final long expectedVersion) {
+        this.unitOfWork.write(() -> {
+            final Actor actor =
+                    this.accessPolicy.require(caller, Feature.ADMINISTRATION, Access.DELETE);
+            final User user = this.find(id);
+            checkVersion(user, expectedVersion);
+            // Both are always active; say why instead of asking to disable them first.
+            if (user.id().equals(caller)) {
+                throw new IllegalArgumentException("You can't delete yourself");
+            }
+            if (user.root()) {
+                throw new IllegalArgumentException("The root user can't be deleted");
+            }
+            if (!actor.root()) {
+                this.requireWithinOwnPermissions(actor, user, null);
+            }
+            if (user.status() == UserStatus.ACTIVE) {
+                throw new UserActiveException(id);
+            }
+            this.users.delete(user);
+            this.recorder.changeSet(caller).deleted(UserFields.INSTANCE, user, List.of());
             return user;
-        }
-        if (user.id().equals(caller)) {
-            // Disabling yourself locks you out; the next administrator would have to undo it.
-            throw new IllegalArgumentException("You can't change your own status");
-        }
-        if (user.root()) {
-            throw new IllegalArgumentException("The root user is always active");
-        }
-        return user.withStatus(status);
+        });
+        // After the commit: a sign-in that ends while the deletion rolls back would be lost.
+        this.signIns.endAll(id);
     }
 
     /**

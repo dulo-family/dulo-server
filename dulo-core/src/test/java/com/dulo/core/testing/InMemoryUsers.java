@@ -68,6 +68,16 @@ public final class InMemoryUsers implements UserRepository {
         return stored;
     }
 
+    @Override
+    public void delete(final User user) {
+        final long actual =
+                Optional.ofNullable(this.users.get(user.id())).map(User::version).orElse(-1L);
+        if (user.version() != actual) {
+            throw new ConcurrentModificationException("User", user.id(), user.version(), actual);
+        }
+        this.users.remove(user.id());
+    }
+
     public int size() {
         return this.users.size();
     }

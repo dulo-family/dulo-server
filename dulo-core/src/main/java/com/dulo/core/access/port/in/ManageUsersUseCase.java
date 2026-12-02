@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lists users and changes their status and manually assigned roles. Needs the {@code
- * administration} feature: view to read, edit to change.
+ * Lists users, changes their status and manually assigned roles, and deletes them. Needs the {@code
+ * administration} feature: view to read, edit to change, delete to delete.
  */
 public interface ManageUsersUseCase {
 
@@ -43,6 +43,21 @@ public interface ManageUsersUseCase {
      *     than the caller has
      */
     User updateUser(UserId caller, UserId id, long expectedVersion, UserChange change);
+
+    /**
+     * Deletes a user who waits for approval or is disabled, and ends their sign-ins, so their
+     * refresh tokens stop working. Their earlier changes stay in the history. If they sign in
+     * again, they get a new account.
+     *
+     * @param expectedVersion the version the caller saw
+     * @throws com.dulo.domain.shared.NotFoundException if the user doesn't exist
+     * @throws com.dulo.domain.shared.ConcurrentModificationException if the version is stale
+     * @throws UserActiveException if the user is active: disable them first
+     * @throws IllegalArgumentException for the caller themselves or the root user
+     * @throws com.dulo.domain.access.AccessDeniedException if the caller may not delete users, or,
+     *     unless they are root, the user may do more than the caller
+     */
+    void deleteUser(UserId caller, UserId id, long expectedVersion);
 
     /**
      * What to change; null leaves a value as it is.

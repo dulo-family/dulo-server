@@ -3,6 +3,7 @@ package com.dulo.adapter.identity.signin;
 import com.dulo.adapter.identity.authserver.SignInAuthorizations;
 import com.dulo.adapter.identity.settings.IdentityAdapterSettings;
 import com.dulo.core.identity.port.in.SignInUseCase;
+import com.dulo.core.identity.port.out.SignInsPort;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,6 +45,13 @@ public class SignInConfiguration {
     @Bean
     BrowserSessions browserSessions() {
         return new BrowserSessions();
+    }
+
+    /** Ends a user's sign-ins for the core, e.g. when they are deleted. */
+    @Bean
+    SignInsPort signIns(
+            final BrowserSessions browserSessions, final SignInAuthorizations authorizations) {
+        return new UserSignIns(browserSessions, authorizations);
     }
 
     /** Session events for Spring Security, which keep the {@link OidcSessionRegistry} current. */
