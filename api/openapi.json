@@ -37,11 +37,11 @@
     "description" : "Partners and their children. Needs the families feature: view to read, create, edit and delete to change.",
     "name" : "Families"
   }, {
+    "description" : "Administration of the users: approve, disable, assign roles, delete. Needs the administration feature: view to read, edit to change, delete to delete.",
+    "name" : "Users"
+  }, {
     "description" : "The audit history: every change to every record, with the values before and after. Needs view access to the audit-log feature; changes to the tree settings, roles and users also need view access to administration.",
     "name" : "Audit"
-  }, {
-    "description" : "Administration of the users: approve, disable, assign roles. Needs the administration feature: view to read, edit to change.",
-    "name" : "Users"
   }, {
     "description" : "The one-time initial setup. Until it's done, the rest of the API answers 503. The setup token is in the server log, or in dulo.setup.token.",
     "name" : "Setup"
@@ -441,6 +441,96 @@
       }
     },
     "/api/v1/admin/users/{id}" : {
+      "delete" : {
+        "description" : "Deletes a user who waits for approval or is disabled, with their roles, and ends their sign-ins, so their refresh tokens stop working. An active user must be disabled first. Nobody can delete themselves or the root user. The change history keeps the user's earlier changes and records the deletion. If the person signs in again, they get a new account.",
+        "operationId" : "deleteUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "The ETag of the resource as last read. A change to an outdated copy fails with 412.",
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The user is deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The caller themselves or the root user. The problem type is `urn:dulo:problem:validation`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The caller may not do this: they lack the access, or, unless they are root, the user may do more than they may, or an added role grants more than they have. The problem type is `urn:dulo:problem:forbidden`, or says why the account is not active."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such user. The problem type is `urn:dulo:problem:not-found`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The user is active; disable them first. The problem type is `urn:dulo:problem:user-active`."
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The user changed since it was read. The problem type is `urn:dulo:problem:concurrent-modification`."
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "If-Match is missing. The problem type is `urn:dulo:problem:precondition-required`."
+          }
+        },
+        "security" : [ {
+          "oauth2" : [ ]
+        } ],
+        "summary" : "Delete a user",
+        "tags" : [ "Users" ]
+      },
       "get" : {
         "operationId" : "user",
         "parameters" : [ {

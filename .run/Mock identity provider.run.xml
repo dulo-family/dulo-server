@@ -2,7 +2,7 @@
   <configuration default="false" name="Mock identity provider" type="docker-deploy" factoryName="docker-image" server-name="Docker">
     <deployment type="docker-image">
       <settings>
-        <option name="imageTag" value="ghcr.io/navikt/mock-oauth2-server:6.1.5" />
+        <option name="imageTag" value="ghcr.io/navikt/mock-oauth2-server:7" />
         <option name="containerName" value="dulo-mock-idp" />
         <option name="envVars">
           <list>

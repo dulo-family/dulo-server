@@ -4,7 +4,7 @@
 # Authentication page of the docs site. Start the provider first:
 #
 #   docker run --rm -p 9090:8080 -e JSON_CONFIG='{"interactiveLogin": true}' \
-#     ghcr.io/navikt/mock-oauth2-server:6.1.5
+#     ghcr.io/navikt/mock-oauth2-server:7
 #
 # Then the server:
 #

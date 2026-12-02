@@ -131,6 +131,9 @@ record back to its state right after one of its events:
 
 Restoring never rewrites history: it is a new change, and it can itself be undone the same way.
 
+Only genealogy records are restored. Deleted users stay deleted: their deletion is recorded with
+every field, so the history shows who they were, and if they sign in again they get a new account.
+
 <pre class="mermaid">
 sequenceDiagram
     actor U as User

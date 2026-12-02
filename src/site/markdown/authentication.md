@@ -100,6 +100,14 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
   and manage roles at `/api/v1/admin/roles`. Nobody can change their own status or the root
   user's. Only root can change the built-in roles, and nobody can delete them. A role that users
   have or that an identity provider maps to can't be deleted.
+- Administrators with delete access to `administration` delete users who wait for approval or
+  are disabled with `DELETE /api/v1/admin/users/{id}`, for example a stranger who signed in, or
+  someone who left the family. An active user must be disabled first (`409`,
+  `urn:dulo:problem:user-active`), and nobody can delete themselves or the root user. Deleting
+  ends the user's browser sessions and removes their authorizations, so their refresh tokens stop
+  working, and API calls with an access token they still hold answer `401`. The change history
+  keeps their earlier changes and records the deletion. If the person signs in again, they get a
+  new account, which is pending or active as for any new user.
 - **Partial administrators stay partial.** Unless they're root, administrators can only grant
   what they may do themselves:
   - every role they assign must grant no more than their own roles do;
@@ -161,7 +169,7 @@ Postman supports the authorization code flow with PKCE.
 
    ```sh
    docker run --rm -p 9090:8080 -e JSON_CONFIG='{"interactiveLogin": true}' \
-     ghcr.io/navikt/mock-oauth2-server:6.1.5
+     ghcr.io/navikt/mock-oauth2-server:7
    ```
 
 2. Start the server with the development configuration

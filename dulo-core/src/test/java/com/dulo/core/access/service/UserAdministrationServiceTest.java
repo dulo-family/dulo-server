@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserChange;
+import com.dulo.core.access.port.in.UserActiveException;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
 import com.dulo.core.testing.InMemoryRoles;
@@ -28,6 +29,7 @@ import com.dulo.domain.user.UserStatus;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +39,7 @@ class UserAdministrationServiceTest {
     private final InMemoryUsers users = new InMemoryUsers();
     private final InMemoryRoles roles = new InMemoryRoles(DefaultRoles.all());
     private final InMemoryChangeEvents events = new InMemoryChangeEvents();
+    private final List<UserId> signedOut = new ArrayList<>();
     private final UserAdministrationService service =
             new UserAdministrationService(
                     this.users,
@@ -47,6 +50,7 @@ class UserAdministrationServiceTest {
                             new InMemoryTrees(null),
                             FeatureOverrides::none),
                     this.events.recorder(),
+                    this.signedOut::add,
                     new DirectUnitOfWork());
     private final UserId admin =
             this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.ADMIN)).id();
@@ -137,6 +141,101 @@ class UserAdministrationServiceTest {
                         this.service.updateUser(
                                 this.admin, UserId.newId(), 0, new UserChange(null, null)))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void administratorsDeleteUsersWhoWaitOrAreDisabled() {
+        final User pending = this.users.save(Users.user(UserStatus.PENDING));
+        final User disabled = this.users.save(Users.user(UserStatus.DISABLED, DefaultRoles.EDITOR));
+
+        this.service.deleteUser(this.admin, pending.id(), pending.version());
+        this.service.deleteUser(this.admin, disabled.id(), disabled.version());
+
+        assertThat(this.users.findById(pending.id())).isEmpty();
+        assertThat(this.users.findById(disabled.id())).isEmpty();
+        assertThat(this.signedOut).containsExactly(pending.id(), disabled.id());
+        // The deletion is recorded with every field, so the history shows who it was.
+        assertThat(this.events.all())
+                .last()
+                .satisfies(event -> {
+                    assertThat(event.kind()).isEqualTo(ChangeKind.DELETED);
+                    assertThat(event.actor()).isEqualTo(this.admin);
+                    assertThat(event.entityId()).isEqualTo(disabled.id().toString());
+                    assertThat(event.changes())
+                            .contains(
+                                    new FieldChange("status", "disabled", null),
+                                    new FieldChange("manualRoles", List.of("editor"), null));
+                });
+    }
+
+    @Test
+    void rejectsInvalidDeletions() {
+        final User active = this.users.save(Users.user(UserStatus.ACTIVE));
+        final User root = this.users.save(Users.user(UserStatus.ACTIVE).asRoot());
+        final User disabled = this.users.save(Users.user(UserStatus.DISABLED));
+        final long adminVersion = this.users.findById(this.admin).orElseThrow().version();
+
+        assertThatThrownBy(() -> this.service.deleteUser(this.admin, active.id(), active.version()))
+                .isInstanceOf(UserActiveException.class)
+                .hasMessageContaining("Disable them");
+        assertThatThrownBy(() -> this.service.deleteUser(this.admin, this.admin, adminVersion))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("yourself");
+        assertThatThrownBy(() -> this.service.deleteUser(this.admin, root.id(), root.version()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("root");
+        assertThatThrownBy(() ->
+                        this.service.deleteUser(this.admin, disabled.id(), disabled.version() + 1))
+                .isInstanceOf(ConcurrentModificationException.class);
+        assertThatThrownBy(() -> this.service.deleteUser(this.admin, UserId.newId(), 0))
+                .isInstanceOf(NotFoundException.class);
+        // Deleting needs delete access to the administration.
+        final Role approvers =
+                this.roles.save(
+                        new Role(
+                                new RoleKey("approvers"),
+                                "Approvers",
+                                false,
+                                new Permissions(
+                                        Map.of(
+                                                Feature.ADMINISTRATION,
+                                                Set.of(Access.VIEW, Access.EDIT))),
+                                0));
+        final User approver = this.users.save(Users.user(UserStatus.ACTIVE, approvers.key()));
+        assertThatThrownBy(() ->
+                        this.service.deleteUser(approver.id(), disabled.id(), disabled.version()))
+                .isInstanceOf(AccessDeniedException.class);
+
+        assertThat(this.users.findById(disabled.id())).isPresent();
+        assertThat(this.events.all()).isEmpty();
+        assertThat(this.signedOut).isEmpty();
+    }
+
+    @Test
+    void partialAdministratorsCantDeleteWhoMayDoMore() {
+        final Role cleaners =
+                this.roles.save(
+                        new Role(
+                                new RoleKey("cleaners"),
+                                "Cleaners",
+                                false,
+                                new Permissions(
+                                        Map.of(
+                                                Feature.ADMINISTRATION,
+                                                Set.of(Access.VIEW, Access.DELETE))),
+                                0));
+        final User cleaner = this.users.save(Users.user(UserStatus.ACTIVE, cleaners.key()));
+        final User disabledAdmin =
+                this.users.save(Users.user(UserStatus.DISABLED, DefaultRoles.ADMIN));
+        final User pending = this.users.save(Users.user(UserStatus.PENDING));
+
+        assertThatThrownBy(() ->
+                        this.service.deleteUser(
+                                cleaner.id(), disabledAdmin.id(), disabledAdmin.version()))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("may do more than you");
+        this.service.deleteUser(cleaner.id(), pending.id(), pending.version());
+        assertThat(this.users.findById(pending.id())).isEmpty();
     }
 
     @Test
