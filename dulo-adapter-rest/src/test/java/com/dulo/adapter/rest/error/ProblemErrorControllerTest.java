@@ -56,9 +56,9 @@ class ProblemErrorControllerTest {
     @Test
     void authenticationAndAccessErrorsHaveDuloTypes() {
         assertThat(this.problem(error(401, "", "/a")).getType())
-                .isEqualTo(ProblemTypes.UNAUTHORIZED);
+                .isEqualTo(ProblemType.UNAUTHORIZED.uri());
         final ProblemDetail forbidden = this.problem(error(403, "", "/b"));
-        assertThat(forbidden.getType()).isEqualTo(ProblemTypes.FORBIDDEN);
+        assertThat(forbidden.getType()).isEqualTo(ProblemType.FORBIDDEN.uri());
         assertThat(forbidden.getDetail()).isNull();
     }
 

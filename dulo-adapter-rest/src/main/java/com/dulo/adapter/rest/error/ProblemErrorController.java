@@ -53,10 +53,10 @@ class ProblemErrorController implements ErrorController {
 
     private static @Nullable URI type(final HttpStatusCode status) {
         if (status.value() == HttpStatus.UNAUTHORIZED.value()) {
-            return ProblemTypes.UNAUTHORIZED;
+            return ProblemType.UNAUTHORIZED.uri();
         }
         if (status.value() == HttpStatus.FORBIDDEN.value()) {
-            return ProblemTypes.FORBIDDEN;
+            return ProblemType.FORBIDDEN.uri();
         }
         return null;
     }
