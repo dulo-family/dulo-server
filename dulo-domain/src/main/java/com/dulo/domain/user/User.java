@@ -1,12 +1,15 @@
 package com.dulo.domain.user;
 
+import com.dulo.domain.access.AccessLevel;
 import com.dulo.domain.access.Role;
+import com.dulo.domain.shared.SearchText;
 
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -78,6 +81,18 @@ public record User(
     }
 
     /**
+     * The text users are sorted by name with: the display name, or the email without one, made
+     * {@link SearchText#sortable sortable}; empty without either.
+     */
+    public static String sortName(
+            final @Nullable String displayName, final @Nullable String email) {
+        return Optional.ofNullable(displayName)
+                .or(() -> Optional.ofNullable(email))
+                .map(SearchText::sortable)
+                .orElse("");
+    }
+
+    /**
      * Blank values become null; longer values are cut, since they come from the provider and must
      * not block the sign-in.
      */
@@ -94,6 +109,21 @@ public record User(
         final Set<Role> roles = new HashSet<>(claimRoles);
         roles.addAll(manualRoles);
         return Set.copyOf(roles);
+    }
+
+    /** The highest of the user's roles. */
+    public AccessLevel level() {
+        return AccessLevel.of(this.roles());
+    }
+
+    /** See {@link #sortName(String, String)}. */
+    public String sortName() {
+        return sortName(displayName, email);
+    }
+
+    /** The display name and the email, folded for searching: see {@link SearchText#key}. */
+    public String searchKey() {
+        return SearchText.key(displayName, email);
     }
 
     /** The user after another sign-in, with the provider's current profile and claim roles. */

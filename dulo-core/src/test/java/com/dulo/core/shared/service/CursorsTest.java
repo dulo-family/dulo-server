@@ -71,6 +71,27 @@ class CursorsTest {
     }
 
     @Test
+    void cursorsOnlyFitTheListTheyCameFrom() {
+        final UUID id = UUID.randomUUID();
+        final String next =
+                Cursors.page(
+                                List.of("a", "b"),
+                                1,
+                                item -> new PagePosition(item, id),
+                                "name",
+                                "desc")
+                        .next();
+
+        assertThat(Cursors.decodePosition(next, "name", "desc"))
+                .isEqualTo(new PagePosition("a", id));
+        assertThatThrownBy(() -> Cursors.decodePosition(next, "name", "asc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid cursor");
+        assertThatThrownBy(() -> Cursors.decodePosition(next))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void searchesAreStrippedLowerCaseAndShort() {
         assertThat(Searches.normalize("  MÜller ")).isEqualTo("müller");
         assertThat(Searches.normalize(" ")).isNull();

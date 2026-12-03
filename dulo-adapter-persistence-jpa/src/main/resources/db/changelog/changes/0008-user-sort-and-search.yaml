@@ -1,0 +1,37 @@
+# What the users list is sorted by name with (the display name, or the email without one, in lower
+# case), and the display name and email folded for searching (lower case, without accents,
+# Cyrillic in Latin letters). The server writes both with every save of a user; UserKeysBackfill
+# computes them for the existing users, because SQL can't do it the same way on every database.
+# When those rules change, a new changeset runs UserKeysBackfill again.
+databaseChangeLog:
+  - changeSet:
+      id: 0008-user-sort-and-search-columns
+      author: dulo
+      dbms: "!sqlite"
+      changes:
+        - addColumn:
+            tableName: dulo_user
+            columns:
+              - column:
+                  name: sort_name
+                  type: varchar(320)
+              - column:
+                  name: search_key
+                  type: varchar(2000)
+  # On SQLite, Liquibase's addColumn rebuilds the table, which deletes every user_role row through
+  # the cascading foreign key (see 0007). SQLite adds a nullable column in place.
+  - changeSet:
+      id: 0008-user-sort-and-search-columns-sqlite
+      author: dulo
+      dbms: sqlite
+      changes:
+        - sql:
+            sql: ALTER TABLE dulo_user ADD COLUMN sort_name VARCHAR(320)
+        - sql:
+            sql: ALTER TABLE dulo_user ADD COLUMN search_key VARCHAR(2000)
+  - changeSet:
+      id: 0008-user-sort-and-search
+      author: dulo
+      changes:
+        - customChange:
+            class: com.dulo.adapter.persistence.jpa.user.UserKeysBackfill

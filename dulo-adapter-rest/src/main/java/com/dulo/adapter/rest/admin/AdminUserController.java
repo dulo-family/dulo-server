@@ -2,10 +2,16 @@ package com.dulo.adapter.rest.admin;
 
 import com.dulo.adapter.rest.caller.Callers;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
+import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.access.port.in.ManageUsersUseCase;
+import com.dulo.core.access.port.in.ManageUsersUseCase.UserFilter;
+import com.dulo.domain.access.AccessLevel;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
+import com.dulo.domain.user.UserSort;
+import com.dulo.domain.user.UserStatus;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,10 +35,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
-import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 @Tag(
         name = "Users",
@@ -66,13 +74,119 @@ class AdminUserController {
                 .body(AdminUserResponse.from(user));
     }
 
-    @Operation(summary = "List the users", description = "Oldest first.")
-    @ApiResponse(responseCode = "200", description = "The users")
+    /** The value for a key; null for a missing or empty one, which doesn't filter. */
+    private static <T> @Nullable T parse(
+            final @Nullable String key,
+            final String name,
+            final Function<String, Optional<T>> fromKey) {
+        return Optional.ofNullable(key)
+                .filter(k -> !k.isEmpty())
+                .map(k -> known(k, name, fromKey))
+                .orElse(null);
+    }
+
+    /** The value for a key, which must be known. */
+    private static <T> T known(
+            final String key, final String name, final Function<String, Optional<T>> fromKey) {
+        return fromKey.apply(key)
+                .orElseThrow(
+                        () -> new IllegalArgumentException("Unknown %s '%s'".formatted(name, key)));
+    }
+
+    @Operation(
+            summary = "List the users",
+            description =
+                    "In pages, sorted, with how many users match per status. Empty parameters"
+                            + " don't filter.")
+    @ApiResponse(responseCode = "200", description = "One page of users")
+    @ApiResponse(
+            responseCode = "400",
+            description =
+                    "An unknown level, status, sort or order, a search longer than 100"
+                            + " characters, an invalid limit, or a cursor that is invalid or comes"
+                            + " from another sort or order. The problem type is"
+                            + " `urn:dulo:problem:validation`.",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    List<AdminUserResponse> users(final Principal principal) {
-        return this.users.users(Callers.id(principal)).stream()
-                .map(AdminUserResponse::from)
-                .toList();
+    UserPageResponse users(
+            final Principal principal,
+            @Parameter(
+                            description =
+                                    "Only users whose display name or email contains every word,"
+                                            + " ignoring case and accents, and matching across"
+                                            + " Cyrillic and Latin letters: `ivan` finds `Иван` and"
+                                            + " `Iván`.")
+                    @RequestParam(required = false)
+                    final @Nullable String q,
+            @Parameter(
+                            description =
+                                    "Only users with this level: the highest of their roles, from"
+                                            + " the provider and assigned by hand, or `none`.",
+                            schema =
+                                    @Schema(
+                                            allowableValues = {
+                                                "none",
+                                                "viewer",
+                                                "contributor",
+                                                "editor",
+                                                "admin"
+                                            }))
+                    @RequestParam(required = false)
+                    final @Nullable String level,
+            @Parameter(description = "Only users who sign in with this identity provider.")
+                    @RequestParam(required = false)
+                    final @Nullable String provider,
+            @Parameter(
+                            description = "Only users with this status.",
+                            schema = @Schema(allowableValues = {"pending", "active", "disabled"}))
+                    @RequestParam(required = false)
+                    final @Nullable String status,
+            @Parameter(
+                            description =
+                                    "What to sort by: when the users first or last signed in, or"
+                                            + " the display name (the email without one). Users"
+                                            + " with the same value are sorted by when they first"
+                                            + " signed in, in the same order.",
+                            schema =
+                                    @Schema(
+                                            allowableValues = {
+                                                "first-sign-in",
+                                                "name",
+                                                "last-sign-in"
+                                            }))
+                    @RequestParam(defaultValue = "first-sign-in")
+                    final String sort,
+            @Parameter(
+                            description = "`asc`: A to Z, oldest first; `desc`: the other way.",
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = "asc")
+                    final String order,
+            @Parameter(
+                            description =
+                                    PageResponse.AFTER_DESCRIPTION
+                                            + " It must come from the same sort and order.")
+                    @RequestParam(required = false)
+                    final @Nullable String after,
+            @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
+                    @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
+                    final int limit) {
+        final UserFilter filter =
+                new UserFilter(
+                        q,
+                        parse(level, "level", AccessLevel::fromKey),
+                        Optional.ofNullable(provider).filter(p -> !p.isEmpty()).orElse(null),
+                        parse(status, "status", UserStatus::fromKey));
+        return UserPageResponse.from(
+                this.users.users(
+                        Callers.id(principal),
+                        filter,
+                        known(sort, "sort", UserSort::fromKey),
+                        known(order, "order", SortOrder::fromKey),
+                        after,
+                        limit));
     }
 
     @Operation(summary = "Get a user")

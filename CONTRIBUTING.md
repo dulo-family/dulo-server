@@ -154,6 +154,11 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   as `user_role` for `dulo_user`. Use plain SQL there, in a changeset with `dbms: sqlite` (SQLite
   adds a nullable column in place), and the Liquibase change in one with `dbms: "!sqlite"`, as
   `0007-first-sign-in.yaml` does.
+- Values that SQL can't compute the same way on every database are filled in by a Liquibase
+  `customChange` in Java, such as `UserKeysBackfill` in `0008-user-sort-and-search.yaml`, which
+  computes the users' sort names (`User.sortName`) and search keys (the domain's `SearchText`).
+  When those rules change, add a changeset that runs `UserKeysBackfill` again, or the stored values
+  stop matching what the server writes for new users.
 - `AbstractUpgradeIT` (in the same module) tests the upgrade users run when they update the server,
   on all four databases. It migrates an empty database to the changelog of the last release that
   changed the database (`src/test/resources/db/upgrade/released.yaml`), fills every table with

@@ -42,6 +42,14 @@ class UserJpaEntity {
     @Column(name = "display_name", length = 200)
     private @Nullable String displayName;
 
+    /** What users are sorted by name with; written with every save. */
+    @Column(name = "sort_name", length = 320)
+    private @Nullable String sortName;
+
+    /** The display name and the email folded for searching; written with every save. */
+    @Column(name = "search_key", length = 2000)
+    private @Nullable String searchKey;
+
     @Column(nullable = false, length = 20)
     private @Nullable String status;
 
@@ -103,6 +111,14 @@ class UserJpaEntity {
 
     void setDisplayName(final @Nullable String displayName) {
         this.displayName = displayName;
+    }
+
+    void setSortName(final String sortName) {
+        this.sortName = sortName;
+    }
+
+    void setSearchKey(final String searchKey) {
+        this.searchKey = searchKey;
     }
 
     String getStatus() {

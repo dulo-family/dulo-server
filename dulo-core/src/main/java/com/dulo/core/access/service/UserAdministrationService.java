@@ -6,13 +6,21 @@ import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.identity.port.out.SignInsPort;
 import com.dulo.core.shared.port.out.UnitOfWork;
+import com.dulo.core.shared.service.Cursors;
+import com.dulo.core.shared.service.Searches;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.shared.ConcurrentModificationException;
+import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
+import com.dulo.domain.shared.PagePosition;
+import com.dulo.domain.shared.SearchText;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
+import com.dulo.domain.user.UserQuery;
+import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
 
 import org.jspecify.annotations.Nullable;
@@ -64,10 +72,33 @@ public class UserAdministrationService implements ManageUsersUseCase {
     }
 
     @Override
-    public List<User> users(final UserId caller) {
+    public UserList users(
+            final UserId caller,
+            final UserFilter filter,
+            final UserSort sort,
+            final SortOrder order,
+            final @Nullable String after,
+            final int limit) {
+        CursorPage.checkLimit(limit);
+        final PagePosition position = Cursors.decodePosition(after, sort.key(), order.key());
+        final UserQuery query =
+                new UserQuery(
+                        SearchText.terms(Searches.normalize(filter.search())),
+                        filter.level(),
+                        filter.provider(),
+                        filter.status());
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.ADMINISTRATION, Access.VIEW);
-            return this.users.findAll();
+            // One more than asked tells whether there is a next page.
+            final CursorPage<User> page =
+                    Cursors.page(
+                            this.users.find(query, sort, order, position, limit + 1),
+                            limit,
+                            user -> new PagePosition(sort.sortKey(user), user.id().value()),
+                            sort.key(),
+                            order.key());
+            // The counts ignore the status, so a client shows them on its status tabs.
+            return new UserList(page, this.users.countByStatus(query.withAnyStatus()));
         });
     }
 

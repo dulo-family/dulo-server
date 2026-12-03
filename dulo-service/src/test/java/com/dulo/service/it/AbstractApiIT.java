@@ -600,6 +600,99 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void administratorsSearchAndFilterUsers() throws Exception {
+        this.completeSetupIfPending();
+        final String admin =
+                this.client().signIn("it-admin", "{\"groups\": [\"family-admins\"]}").accessToken();
+        // One surname in two alphabets, found by nobody else in the shared database.
+        final String zhivka =
+                this.idOf(
+                        this.client()
+                                .signIn(
+                                        "it-zhivka",
+                                        "{\"name\": \"Живка Щъркова\","
+                                                + " \"email\": \"zhivka@example.com\"}")
+                                .accessToken());
+        final String zhivko =
+                this.idOf(
+                        this.client()
+                                .signIn(
+                                        "it-zhivko",
+                                        "{\"name\": \"Zhívko Shtarkov\","
+                                                + " \"groups\": [\"family-admins\"]}")
+                                .accessToken());
+        final String users = "/api/v1/admin/users";
+
+        final JsonNode both = this.page(users + "?q=%D0%A9%D1%8A%D1%80%D0%BA%D0%BE%D0%B2", admin);
+        assertThat(both.path("items").findValuesAsString("id")).containsExactly(zhivka, zhivko);
+        assertThat(both.path("next").isNull()).isTrue();
+        assertThat(this.ids(users + "?q=shtarkov+zhivko@", admin)).isEmpty();
+        assertThat(this.ids(users + "?q=shtarkov+zhivka@", admin)).containsExactly(zhivka);
+        assertThat(this.ids(users + "?q=shtarkov&level=admin", admin)).containsExactly(zhivko);
+        assertThat(this.ids(users + "?q=shtarkov&level=none", admin)).containsExactly(zhivka);
+        assertThat(this.ids(users + "?q=shtarkov&level=viewer", admin)).isEmpty();
+        assertThat(this.ids(users + "?q=shtarkov&provider=mock&level=", admin))
+                .containsExactly(zhivka, zhivko);
+        assertThat(this.ids(users + "?q=shtarkov&provider=google", admin)).isEmpty();
+
+        // The counts follow every filter but the status.
+        final String zhivkaStatus = both.path("items").get(0).path("status").asString();
+        final JsonNode byStatus = this.page(users + "?q=shtarkov&status=" + zhivkaStatus, admin);
+        assertThat(byStatus.path("items").findValuesAsString("id")).contains(zhivka);
+        assertThat(byStatus.path("counts")).isEqualTo(both.path("counts"));
+        final JsonNode counts = both.path("counts");
+        assertThat(
+                        counts.path("pending").asLong()
+                                + counts.path("active").asLong()
+                                + counts.path("disabled").asLong())
+                .isEqualTo(2);
+
+        // Pages of one.
+        final JsonNode first = this.page(users + "?q=shtarkov&limit=1", admin);
+        assertThat(first.path("items").findValuesAsString("id")).containsExactly(zhivka);
+        final JsonNode second =
+                this.page(
+                        users + "?q=shtarkov&limit=1&after=" + first.path("next").asString(),
+                        admin);
+        assertThat(second.path("items").findValuesAsString("id")).containsExactly(zhivko);
+        assertThat(second.path("next").isNull()).isTrue();
+
+        // Sorted either way; Latin before Cyrillic by name.
+        assertThat(this.ids(users + "?q=shtarkov&sort=name", admin))
+                .containsExactly(zhivko, zhivka);
+        assertThat(this.ids(users + "?q=shtarkov&sort=name&order=desc", admin))
+                .containsExactly(zhivka, zhivko);
+        assertThat(this.ids(users + "?q=shtarkov&sort=last-sign-in&order=desc", admin))
+                .containsExactly(zhivko, zhivka);
+        assertThat(this.ids(users + "?q=shtarkov&order=desc", admin))
+                .containsExactly(zhivko, zhivka);
+        final JsonNode byName = this.page(users + "?q=shtarkov&sort=last-sign-in&limit=1", admin);
+        assertThat(byName.path("items").findValuesAsString("id")).containsExactly(zhivka);
+        final String next = byName.path("next").asString();
+        assertThat(this.ids(users + "?q=shtarkov&sort=last-sign-in&limit=1&after=" + next, admin))
+                .containsExactly(zhivko);
+        // A cursor of another sort or order is no good here.
+        final HttpResponse<String> otherOrder =
+                this.get(users + "?q=shtarkov&sort=last-sign-in&order=desc&after=" + next, admin);
+        assertThat(otherOrder.statusCode()).isEqualTo(400);
+
+        for (final String invalid :
+                List.of(
+                        "level=owner",
+                        "status=gone",
+                        "sort=email",
+                        "order=up",
+                        "q=" + "x".repeat(101),
+                        "after=nonsense",
+                        "limit=0",
+                        "limit=201")) {
+            final HttpResponse<String> response = this.get(users + "?" + invalid, admin);
+            assertThat(response.statusCode()).as(invalid).isEqualTo(400);
+            assertThat(problemType(response)).isEqualTo("urn:dulo:problem:validation");
+        }
+    }
+
+    @Test
     void administratorsDeleteUsersWhoWaitOrAreDisabled() throws Exception {
         this.completeSetupIfPending();
         final String admin =
@@ -1712,6 +1805,25 @@ abstract class AbstractApiIT {
         return HTTP.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** The id of the user the access token belongs to. */
+    private String idOf(final String accessToken) throws IOException, InterruptedException {
+        return JSON.readTree(this.get("/api/v1/me", accessToken).body()).path("id").asString();
+    }
+
+    /** A page of a list, which must be found. */
+    private JsonNode page(final String path, final String accessToken)
+            throws IOException, InterruptedException {
+        final HttpResponse<String> response = this.get(path, accessToken);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    /** The ids of the items on a page of a list. */
+    private List<String> ids(final String path, final String accessToken)
+            throws IOException, InterruptedException {
+        return this.page(path, accessToken).path("items").findValuesAsString("id");
     }
 
     private HttpResponse<String> get(final String path, final String accessToken)

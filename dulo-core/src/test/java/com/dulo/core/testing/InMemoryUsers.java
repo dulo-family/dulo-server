@@ -2,23 +2,66 @@ package com.dulo.core.testing;
 
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.domain.shared.ConcurrentModificationException;
+import com.dulo.domain.shared.PagePosition;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
+import com.dulo.domain.user.UserQuery;
+import com.dulo.domain.user.UserSort;
+import com.dulo.domain.user.UserStatus;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Keeps users in a map and checks versions like the real adapter. */
 public final class InMemoryUsers implements UserRepository {
 
     private final Map<UserId, User> users = new LinkedHashMap<>();
 
+    /**
+     * Sorts like the real adapter, except that users added earlier stand in for lower ids, since
+     * test ids made in the same millisecond are in random order.
+     */
     @Override
-    public List<User> findAll() {
-        return List.copyOf(this.users.values());
+    public List<User> find(
+            final UserQuery query,
+            final UserSort sort,
+            final SortOrder order,
+            final @Nullable PagePosition after,
+            final int limit) {
+        final List<User> sorted = new ArrayList<>(this.users.values());
+        switch (sort) {
+            case FIRST_SIGN_IN -> {}
+            case NAME -> sorted.sort(Comparator.comparing(User::sortName));
+            case LAST_SIGN_IN -> sorted.sort(Comparator.comparing(User::lastSignIn));
+        }
+        if (order == SortOrder.DESC) {
+            Collections.reverse(sorted);
+        }
+        final int start =
+                after == null
+                        ? 0
+                        : sorted.stream().map(u -> u.id().value()).toList().indexOf(after.id()) + 1;
+        return sorted.subList(start, sorted.size()).stream()
+                .filter(query::matches)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
+    public Map<UserStatus, Long> countByStatus(final UserQuery query) {
+        return this.users.values().stream()
+                .filter(query::matches)
+                .collect(Collectors.groupingBy(User::status, Collectors.counting()));
     }
 
     @Override

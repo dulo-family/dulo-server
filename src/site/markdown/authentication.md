@@ -106,9 +106,34 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
   user's level by hand, but not lower it below what the provider gives.
 - Google sends no group claims, so Google users depend on the default role and on roles assigned
   by hand.
-- `GET /api/v1/admin/users` shows when each user first and last signed in (`firstSignIn`,
-  `lastSignIn`). The first sign-in is when someone became a user. It is `null` for users who
-  first signed in before the change history existed (before v0.3.0), because it is unknown.
+- `GET /api/v1/admin/users` lists the users a page at a time: `limit` (1 to 200, 50 by default)
+  and `after`, the `next` cursor of the previous page. The answer is `{ items, next, counts }`.
+  - `sort`: `first-sign-in` (the default), `name` (the display name, or the email without one) or
+    `last-sign-in`. Users with the same value follow in the order they first signed in.
+  - `order`: `asc` (the default: A to Z, oldest first) or `desc`. A `next` cursor only works with
+    the sort and order it came from.
+
+  Its other parameters narrow the list, and an empty one doesn't filter:
+  - `q`: words that the display name or the email must all contain, ignoring case and accents, and
+    matching across Cyrillic and Latin letters, so `ivan` finds `Иван` and `Iván`, and `Иван`
+    finds `Ivan`. Cyrillic follows Bulgaria's official transliteration (`щ` is `sht`, `ъ` is `a`).
+    At most 100 characters.
+  - `level`: `none`, `viewer`, `contributor`, `editor` or `admin`, the highest of the user's roles,
+    from the provider and assigned by hand.
+  - `provider`: the id of the identity provider the user signs in with.
+  - `status`: `pending`, `active` or `disabled`.
+
+  `counts` holds how many users match per status (`pending`, `active`, `disabled`), with every
+  filter but `status`, so a client shows them next to its status filter. Without filters they are
+  the totals: `counts.pending` is the number of users who wait for approval. An unknown level,
+  status, sort or order, a longer search, a limit out of range, or a cursor that is invalid or
+  from another sort or order answer `400`.
+- Sorting by name ignores the accents of Latin letters and keeps Cyrillic letters, so Latin names
+  come first and Cyrillic ones follow in alphabetical order. Databases other than SQLite may put
+  them in their own order.
+- Each user shows when they first and last signed in (`firstSignIn`, `lastSignIn`). The first
+  sign-in is when someone became a user. It is `null` for users who first signed in before the
+  change history existed (before v0.3.0), because it is unknown.
 - Administrators approve, disable and reactivate users and assign roles with
   `PATCH /api/v1/admin/users/{id}`. Nobody can change their own status or the root user's.
 - Administrators delete users who wait for approval or
