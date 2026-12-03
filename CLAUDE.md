@@ -43,15 +43,17 @@ Tests fail when these are out of date. Regenerate them, don't edit them by hand:
 
 ## Architecture
 
-Hexagonal (onion) layout, one Maven module per layer. Packages are `com.dulo.<layer>...`:
+Hexagonal (onion) layout. Packages are `com.dulo.<layer>...`:
 
-- `dulo-domain`: the domain model in plain Java (records, value objects, `Ids` for UUIDv7). Its only
-  dependency is JSpecify.
-- `dulo-core`: use cases and ports, with no Spring. It is organized per context:
-  - `port.in`: use case interfaces, such as `GetTreeUseCase`;
-  - `port.out`: what the core needs, such as `TreeSettingsRepository`, `FeatureOverridesPort` and
-    the shared `UnitOfWork`;
-  - `service`: the implementations.
+- `dulo-core`: the domain model and the use cases, in plain Java. Its only dependency is JSpecify.
+  The domain and the core share the module but stay separate layers, which `ArchitectureTest`
+  checks: the domain may not use the core.
+  - `com.dulo.domain`: the domain model (records, value objects, `Ids` for UUIDv7).
+  - `com.dulo.core`: use cases and ports, organized per context:
+    - `port.in`: use case interfaces, such as `GetTreeUseCase`;
+    - `port.out`: what the core needs, such as `TreeSettingsRepository`, `FeatureOverridesPort`
+      and the shared `UnitOfWork`;
+    - `service`: the implementations.
 
   Transactions go through the `UnitOfWork` port, not `@Transactional`.
 - `dulo-adapter-persistence-jpa`: implements the outbound ports with JPA, Hibernate and Liquibase.

@@ -18,10 +18,6 @@
       <groupId>com.dulo</groupId>
       <artifactId>dulo-core</artifactId>
     </dependency>
-    <dependency>
-      <groupId>com.dulo</groupId>
-      <artifactId>dulo-domain</artifactId>
-    </dependency>
 
     <!-- 3rd party dependencies -->
     <dependency>
