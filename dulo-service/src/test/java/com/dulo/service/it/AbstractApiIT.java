@@ -349,6 +349,80 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void signingOutOfAnEndedSignInGoesToTheSignInPage() throws Exception {
+        // Two tabs of one browser: the first signs out, then the second.
+        final OAuthTestClient browser = this.client();
+        final OAuthTestClient.Tokens signedIn = browser.signIn("it-sign-out-twice", "{}");
+        assertThat(browser.signOut(signedIn.idToken()).statusCode()).isEqualTo(302);
+
+        final HttpResponse<String> again =
+                browser.signOut(signedIn.idToken(), "https://elsewhere.example.com/");
+
+        // Never to the requested address: without the sign-in it can't be checked.
+        assertThat(again.statusCode()).as(again.body()).isEqualTo(302);
+        assertThat(again.headers().firstValue("Location")).hasValue(OAuthTestClient.SIGN_IN_URL);
+    }
+
+    @Test
+    void signingOutOfAnEndedSignInEndsTheBrowserSession() throws Exception {
+        // A tab signs out and in again; another tab still has the first sign-in's ID token.
+        final OAuthTestClient browser = this.client();
+        final OAuthTestClient.Tokens first = browser.signIn("it-sign-out-stale", "{}");
+        assertThat(browser.signOut(first.idToken()).statusCode()).isEqualTo(302);
+        final OAuthTestClient.Tokens second = browser.signIn("it-sign-out-stale", "{}");
+
+        final HttpResponse<String> signOut = browser.signOut(first.idToken());
+
+        assertThat(signOut.statusCode()).as(signOut.body()).isEqualTo(302);
+        assertThat(signOut.headers().firstValue("Location")).hasValue(OAuthTestClient.SIGN_IN_URL);
+        // The browser session is gone, so signing in goes to the identity provider again.
+        final HttpResponse<String> authorize =
+                browser.get(browser.authorizationUrl("x".repeat(43), null));
+        assertThat(authorize.headers().firstValue("Location").orElseThrow())
+                .endsWith("/oauth2/authorization/mock");
+        // The other tab's sign-in, which the hint didn't name, goes on.
+        assertThat(browser.refresh(second.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    @Test
+    void forgedSignOutsLeaveTheBrowserSessionAlone() throws Exception {
+        final OAuthTestClient browser = this.client();
+        final OAuthTestClient.Tokens signedIn = browser.signIn("it-sign-out-forged", "{}");
+        final OAuthTestClient otherUser = this.client();
+        final OAuthTestClient.Tokens other = otherUser.signIn("it-sign-out-forged-other", "{}");
+        assertThat(otherUser.signOut(other.idToken()).statusCode()).isEqualTo(302);
+
+        // What another site could make the browser send: no ID token, or another user's.
+        for (final String hint : List.of("forged", other.idToken())) {
+            final HttpResponse<String> signOut = browser.signOut(hint);
+
+            assertThat(signOut.statusCode()).as(signOut.body()).isEqualTo(302);
+            assertThat(signOut.headers().firstValue("Location"))
+                    .hasValue(OAuthTestClient.SIGN_IN_URL);
+        }
+        // The session goes on: a new authorization request is answered at once.
+        final HttpResponse<String> authorize =
+                browser.get(browser.authorizationUrl("x".repeat(43), null));
+        assertThat(authorize.headers().firstValue("Location").orElseThrow())
+                .startsWith(OAuthTestClient.REDIRECT_URI);
+        assertThat(browser.signOut(signedIn.idToken()).statusCode()).isEqualTo(302);
+    }
+
+    @Test
+    void otherSignOutErrorsAreRejected() throws Exception {
+        final OAuthTestClient browser = this.client();
+        final OAuthTestClient.Tokens signedIn = browser.signIn("it-sign-out-elsewhere", "{}");
+
+        final HttpResponse<String> signOut =
+                browser.signOut(signedIn.idToken(), "https://elsewhere.example.com/");
+
+        assertThat(signOut.statusCode()).isEqualTo(400);
+        assertThat(signOut.body()).contains("post_logout_redirect_uri");
+        // The sign-in is still there.
+        assertThat(browser.refresh(signedIn.refreshToken()).accessToken()).isNotBlank();
+    }
+
+    @Test
     void identityProvidersEndSignInsThroughTheBackChannel() throws Exception {
         final OAuthTestClient browser = this.client();
         final OAuthTestClient.Tokens signedIn = browser.signIn(BACK_CHANNEL_USER, "{}");

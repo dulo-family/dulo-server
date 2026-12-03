@@ -187,6 +187,12 @@ final class OAuthTestClient {
 
     /** Signs out the way the web client does: the browser goes to the end-session endpoint. */
     HttpResponse<String> signOut(final String idToken) throws IOException, InterruptedException {
+        return this.signOut(idToken, SIGN_IN_URL);
+    }
+
+    /** Signs out, asking to be sent to {@code postSignOutUrl}. */
+    HttpResponse<String> signOut(final String idToken, final String postSignOutUrl)
+            throws IOException, InterruptedException {
         return this.get(
                 this.baseUrl
                         + "/connect/logout?"
@@ -195,7 +201,7 @@ final class OAuthTestClient {
                                         "id_token_hint",
                                         idToken,
                                         "post_logout_redirect_uri",
-                                        SIGN_IN_URL)));
+                                        postSignOutUrl)));
     }
 
     /** What an identity provider sends when the user signs out there. */
