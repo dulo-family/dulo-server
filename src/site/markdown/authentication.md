@@ -71,6 +71,12 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
 - **In Dulo:** the web client signs out at the end-session endpoint (`/connect/logout`). That
   ends the browser's Dulo session and removes that sign-in's authorization, so its refresh token
   stops working. The user stays signed in at the identity provider.
+- **When the sign-in is already gone:** after a restart (authorizations are kept in memory), or
+  when another tab already signed out, the end-session endpoint knows no authorization for the ID
+  token. Dulo then counts the sign-out as done and redirects to the web client's sign-in page,
+  never to the requested `post_logout_redirect_uri`, which it can't check. It ends the browser's
+  session only when the ID token is one Dulo issued to the web client for that session's user, so
+  another site can't sign a browser out. Other end-session errors answer `400`.
 - **At the identity provider:** providers that support
   [OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html)
   tell Dulo when a user signs out there, or when an administrator ends their sessions. Register

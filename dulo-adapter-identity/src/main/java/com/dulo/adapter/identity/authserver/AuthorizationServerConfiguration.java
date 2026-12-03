@@ -100,8 +100,16 @@ public class AuthorizationServerConfiguration {
             final AuthorizationServerSettings serverSettings,
             final RegisteredClientRepository clients,
             final OAuth2AuthorizationService authorizations,
-            final OAuth2TokenGenerator<OAuth2Token> tokenGenerator)
+            final OAuth2TokenGenerator<OAuth2Token> tokenGenerator,
+            final JWKSource<SecurityContext> jwkSource)
             throws Exception {
+        final IdentityAdapterSettings.WebClient web = settings.webClient();
+        final SignOutOfEndedSignIn endedSignIns =
+                new SignOutOfEndedSignIn(
+                        authorizations,
+                        SignOutOfEndedSignIn.idTokens(
+                                jwkSource, serverSettings.getIssuer(), web.clientId()),
+                        web.signInUrl());
         http.oauth2AuthorizationServer(
                         server -> {
                             http.securityMatcher(server.getEndpointsMatcher());
@@ -120,8 +128,9 @@ public class AuthorizationServerConfiguration {
                                     .oidc(oidc ->
                                             oidc.logoutEndpoint(logout ->
                                                     logout.logoutResponseHandler(
-                                                            new EndAuthorizationOnSignOut(
-                                                                    authorizations))));
+                                                                    new EndAuthorizationOnSignOut(
+                                                                            authorizations))
+                                                            .errorResponseHandler(endedSignIns)));
                         })
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
                 // The OIDC user info endpoint takes Dulo's own access tokens.
