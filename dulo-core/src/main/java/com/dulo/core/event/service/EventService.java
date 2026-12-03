@@ -24,6 +24,7 @@ import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.Link;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
+import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.Participant;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.feature.Feature;
@@ -31,9 +32,7 @@ import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
-import com.dulo.domain.shared.Cursors;
 import com.dulo.domain.shared.NotFoundException;
-import com.dulo.domain.shared.PagePosition;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
@@ -79,30 +78,19 @@ public class EventService implements ManageEventsUseCase {
         }
     }
 
-    private static PagePosition position(final Event event) {
-        return new PagePosition(event.sortKey(), event.id().value());
-    }
-
     @Override
     public CursorPage<Event> events(
-            final UserId caller,
-            final EventFilter filter,
-            final @Nullable String after,
-            final int limit) {
-        CursorPage.checkLimit(limit);
-        final PagePosition position = Cursors.decodePosition(after);
+            final UserId caller, final EventFilter filter, final PageRequest<EventSort> page) {
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.EVENTS, Access.VIEW);
-            return Cursors.page(
+            return page.page(
                     this.eventRecords.find(
                             filter.participant(),
                             filter.place(),
                             filter.family(),
                             filter.type(),
-                            position,
-                            limit + 1),
-                    limit,
-                    EventService::position);
+                            page),
+                    event -> page.sort().position(event, page.order()));
         });
     }
 

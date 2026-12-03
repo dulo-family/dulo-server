@@ -60,17 +60,6 @@ public final class Keyset {
     }
 
     /**
-     * Only rows after the position, in ascending order of a text column.
-     *
-     * @param sortColumn the JPQL path of the sort column, such as {@code p.sortName}
-     * @param idColumn the JPQL path of the id, such as {@code p.id}
-     */
-    public Keyset after(
-            final @Nullable PagePosition position, final String sortColumn, final String idColumn) {
-        return this.after(position, sortColumn, key -> key, idColumn, SortOrder.ASC);
-    }
-
-    /**
      * Only rows after the position, in the given order.
      *
      * @param sortColumn the JPQL path of the sort column, such as {@code u.lastSignIn}
@@ -101,7 +90,8 @@ public final class Keyset {
      * Reads the page: only rows after its position, sorted by the column and then by id in its
      * order, at most its {@link PageRequest#readLimit()}.
      *
-     * @param sortColumn the JPQL path of the sort column, such as {@code u.lastSignIn}
+     * @param sortColumn the JPQL path of the sort column, such as {@code u.lastSignIn}, or an
+     *     expression of the row
      * @param sortValue turns a sort key from a cursor into a value of the sort column
      * @param idColumn the JPQL path of the id, such as {@code u.id}
      * @throws IllegalArgumentException if the cursor's sort key isn't a value of the column
@@ -124,8 +114,19 @@ public final class Keyset {
                 },
                 idColumn,
                 page.order());
-        this.orderBy = orderBy(sortColumn, idColumn, page.order());
         this.maxResults = page.readLimit();
+        return this.sorted(sortColumn, idColumn, page.order());
+    }
+
+    /**
+     * Sorts the rows by the column and then by id, in the order, without a page: to read all of
+     * them.
+     *
+     * @param sortColumn the JPQL path or expression of the sort column, such as {@code e.sortKey}
+     * @param idColumn the JPQL path of the id, such as {@code e.id}
+     */
+    public Keyset sorted(final String sortColumn, final String idColumn, final SortOrder order) {
+        this.orderBy = orderBy(sortColumn, idColumn, order);
         return this;
     }
 

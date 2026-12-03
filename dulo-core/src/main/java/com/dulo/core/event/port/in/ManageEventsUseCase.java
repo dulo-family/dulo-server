@@ -8,6 +8,7 @@ import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.date.GenealogicalDate;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
+import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.EventType;
 import com.dulo.domain.event.Participant;
 import com.dulo.domain.family.FamilyId;
@@ -27,14 +28,12 @@ import java.util.List;
 public interface ManageEventsUseCase {
 
     /**
-     * One page of events, sorted by date; undated events last. Needs view access.
+     * One page of events. Sorted by date, undated events are last in both orders. Needs view
+     * access.
      *
-     * @param after the cursor of the previous page, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor or limit
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view events
      */
-    CursorPage<Event> events(UserId caller, EventFilter filter, @Nullable String after, int limit);
+    CursorPage<Event> events(UserId caller, EventFilter filter, PageRequest<EventSort> page);
 
     /**
      * Needs view access.

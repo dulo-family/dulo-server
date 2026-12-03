@@ -13,6 +13,7 @@ import com.dulo.core.event.port.in.ManageEventsUseCase.EventFilter;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
+import com.dulo.domain.event.EventSort;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
@@ -58,8 +59,8 @@ import java.time.Instant;
 @ApiResponse(
         responseCode = "400",
         description =
-                "An invalid id, body, cursor or limit. The problem type is"
-                        + " `urn:dulo:problem:validation`.",
+                "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or"
+                        + " order. The problem type is `urn:dulo:problem:validation`.",
         content =
                 @Content(
                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -92,7 +93,9 @@ class EventsController {
 
     @Operation(
             summary = "List events",
-            description = "Sorted by date, the start of a range; undated events last. In pages.")
+            description =
+                    "Sorted by date, the start of a range, by default. Undated events come last in"
+                            + " both orders. In pages.")
     @ApiResponse(responseCode = "200", description = "One page of events")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageResponse<EventResponse> events(
@@ -107,7 +110,20 @@ class EventsController {
             @Parameter(description = "Only events of this type: " + EventTypes.DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable String type,
-            @Parameter(description = PageResponse.AFTER_DESCRIPTION) @RequestParam(required = false)
+            @Parameter(
+                            description =
+                                    "`date`: the date, the start of a range; undated events last."
+                                            + " `created`: when the event was added.",
+                            schema = @Schema(allowableValues = {"created", "date"}))
+                    @RequestParam(defaultValue = "date")
+                    final String sort,
+            @Parameter(
+                            description = ListParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = "asc")
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
@@ -119,7 +135,10 @@ class EventsController {
                         family == null ? null : FamilyId.parse(family),
                         type == null ? null : EventTypes.parse(type));
         return PageResponse.from(
-                this.events.events(Callers.id(principal), filter, after, limit),
+                this.events.events(
+                        Callers.id(principal),
+                        filter,
+                        ListParameters.page(EventSort.class, sort, order, after, limit)),
                 EventResponse::from);
     }
 
