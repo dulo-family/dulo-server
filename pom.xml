@@ -193,6 +193,28 @@
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
     </dependency>
+
+    <!-- Test dependencies every module uses -->
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-engine</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -229,6 +251,14 @@
           <configuration>
             <failOnWarning>true</failOnWarning>
             <ignoreUnusedRuntime>true</ignoreUnusedRuntime>
+            <!--
+              Used without a compile-time reference, so the bytecode analysis cannot see them:
+              test engines. Modules append their own entries.
+            -->
+            <ignoredUnusedDeclaredDependencies>
+              <dep>org.junit.jupiter:junit-jupiter-engine</dep>
+              <dep>org.junit.platform:junit-platform-launcher</dep>
+            </ignoredUnusedDeclaredDependencies>
           </configuration>
           <executions>
             <execution>
