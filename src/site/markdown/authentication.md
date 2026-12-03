@@ -160,6 +160,7 @@ except the setup itself, `/api/v1/identity-providers`, `/api/v1/me` and the API 
 answers **503** with the problem type `urn:dulo:problem:setup-required`.
 
 The setup is protected by a **setup token**: the value of `dulo.setup.token`, or a random token
+of 43 letters and digits (256 bits, and no `-` or `_`, so a double-click selects all of it) that
 the server generates and logs on every start while the setup is pending. Whoever completes the
 setup must be signed in and know the token, and becomes the **root** user, who may do everything,
 whatever their roles.
