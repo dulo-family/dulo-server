@@ -75,6 +75,7 @@ class SignInServiceTest {
         assertThat(user.status()).isEqualTo(UserStatus.PENDING);
         assertThat(user.claimRoles()).containsExactly(Role.VIEWER);
         assertThat(user.email()).isEqualTo("ada@example.com");
+        assertThat(user.firstSignIn()).isEqualTo(NOW);
         assertThat(user.lastSignIn()).isEqualTo(NOW);
     }
 

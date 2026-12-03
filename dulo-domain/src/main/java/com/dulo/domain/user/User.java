@@ -17,6 +17,9 @@ import java.util.Set;
  * @param root true for the user who completed the initial setup; bypasses all permission checks
  * @param claimRoles roles derived from the provider's claims, recomputed at every sign-in
  * @param manualRoles roles an administrator assigned
+ * @param firstSignIn when the user first signed in, which is when they became a user; null for
+ *     users from before the change history, whose first sign-in is unknown
+ * @param lastSignIn when the user last signed in
  * @param version optimistic-locking version, 0 for a user that has not been stored yet
  */
 public record User(
@@ -28,6 +31,7 @@ public record User(
         boolean root,
         Set<Role> claimRoles,
         Set<Role> manualRoles,
+        @Nullable Instant firstSignIn,
         Instant lastSignIn,
         long version) {
 
@@ -69,6 +73,7 @@ public record User(
                 claimRoles,
                 Set.of(),
                 signedInAt,
+                signedInAt,
                 0);
     }
 
@@ -106,6 +111,7 @@ public record User(
                 root,
                 claimRoles,
                 manualRoles,
+                firstSignIn,
                 signedInAt,
                 version);
     }
@@ -120,6 +126,7 @@ public record User(
                 root,
                 claimRoles,
                 manualRoles,
+                firstSignIn,
                 lastSignIn,
                 version);
     }
@@ -134,6 +141,7 @@ public record User(
                 root,
                 claimRoles,
                 manualRoles,
+                firstSignIn,
                 lastSignIn,
                 version);
     }
@@ -149,6 +157,7 @@ public record User(
                 true,
                 claimRoles,
                 manualRoles,
+                firstSignIn,
                 lastSignIn,
                 version);
     }

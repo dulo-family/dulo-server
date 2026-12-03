@@ -14,8 +14,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Users in the audit history. The time of the last sign-in is left out: it changes at every sign-in
- * and would bury the real changes.
+ * Users in the audit history. The times of the sign-ins are left out: the last one changes at every
+ * sign-in and would bury the real changes, and the first one is when the user's {@code created}
+ * event occurred.
  */
 public final class UserFields implements RecordFields<User> {
 

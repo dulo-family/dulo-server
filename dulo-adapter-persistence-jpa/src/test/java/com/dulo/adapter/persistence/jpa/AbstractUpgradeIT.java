@@ -257,6 +257,8 @@ abstract class AbstractUpgradeIT {
                                 true,
                                 Set.of(Role.ADMIN),
                                 Set.of(Role.EDITOR),
+                                // Signed in before the change history, so unknown.
+                                null,
                                 utc("2026-11-21T08:00:00Z"),
                                 4),
                         new User(
@@ -268,6 +270,8 @@ abstract class AbstractUpgradeIT {
                                 false,
                                 Set.of(),
                                 Set.of(),
+                                // From the created entry in the change history.
+                                utc("2026-11-22T09:30:00Z"),
                                 utc("2026-11-22T09:30:00Z"),
                                 0),
                         new User(
@@ -280,6 +284,8 @@ abstract class AbstractUpgradeIT {
                                 Set.of(),
                                 // The custom role is gone.
                                 Set.of(),
+                                // The created entry, not the later change.
+                                utc("2026-11-19T07:00:00Z"),
                                 utc("2026-11-23T10:45:00Z"),
                                 2));
     }

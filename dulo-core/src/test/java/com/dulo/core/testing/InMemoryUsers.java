@@ -56,6 +56,7 @@ public final class InMemoryUsers implements UserRepository {
                         user.root(),
                         user.claimRoles(),
                         user.manualRoles(),
+                        user.firstSignIn(),
                         user.lastSignIn(),
                         isNew ? 0 : user.version() + 1);
         this.users.put(stored.id(), stored);

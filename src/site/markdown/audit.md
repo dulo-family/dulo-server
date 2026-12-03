@@ -25,8 +25,9 @@ Each change becomes one *change event*:
 | `changes`       | The fields the change affected: `[{field, before, after}]`.                        |
 | `removedLinks`  | For a deletion: the references to the record that the deletion removed.            |
 
-The time of a user's last sign-in is not recorded: it changes at every sign-in and would bury
-the real changes. A sign-in that changes nothing else leaves no event.
+The times of a user's sign-ins are not recorded as fields: the last one changes at every sign-in
+and would bury the real changes, and the first one is when the user's `created` event occurred. A
+sign-in that changes nothing else leaves no event.
 
 ## The idea: a hybrid of event sourcing
 

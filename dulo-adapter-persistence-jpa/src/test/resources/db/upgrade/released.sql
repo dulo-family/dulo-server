@@ -46,6 +46,17 @@ VALUES ('019a1e00-0000-7000-8000-000000000601', '2026-11-20 10:15:30.123', '019a
 INSERT INTO change_event (event_id, occurred_at, actor_id, entity_type, entity_id, entity_version, kind, correlation_id, format_version, changes, removed_links)
 VALUES ('019a1e00-0000-7000-8000-000000000602', '2026-11-20 10:16:00.456', '019a1e00-0000-7000-8000-000000000101', 'place', '019a1e00-0000-7000-8000-000000000299', 1, 'deleted', '019a1e00-0000-7000-8000-000000000702', 1,
         '[{"field":"name","before":"Пловдив","after":null}]', '[{"entityType":"event","entityId":"019a1e00-0000-7000-8000-000000000504","field":"place"}]');
+-- Users who signed in after the change history existed: Maria once, Elena twice, then an
+-- administrator disabled her. Ivan signed in before it, so he has no created entry.
+INSERT INTO change_event (event_id, occurred_at, actor_id, entity_type, entity_id, entity_version, kind, correlation_id, format_version, changes, removed_links)
+VALUES ('019a1e00-0000-7000-8000-000000000603', '2026-11-19 07:00:00.000', '019a1e00-0000-7000-8000-000000000103', 'user', '019a1e00-0000-7000-8000-000000000103', 0, 'created', '019a1e00-0000-7000-8000-000000000703', 1,
+        '[{"field":"identityProvider","before":null,"after":"keycloak"},{"field":"externalSubject","before":null,"after":"subject-elena"},{"field":"email","before":null,"after":"elena@example.com"},{"field":"displayName","before":null,"after":"Elena"},{"field":"status","before":null,"after":"active"},{"field":"root","before":null,"after":false},{"field":"claimRoles","before":null,"after":[]},{"field":"manualRoles","before":null,"after":[]}]', '[]');
+INSERT INTO change_event (event_id, occurred_at, actor_id, entity_type, entity_id, entity_version, kind, correlation_id, format_version, changes, removed_links)
+VALUES ('019a1e00-0000-7000-8000-000000000604', '2026-11-22 09:30:00.000', '019a1e00-0000-7000-8000-000000000102', 'user', '019a1e00-0000-7000-8000-000000000102', 0, 'created', '019a1e00-0000-7000-8000-000000000704', 1,
+        '[{"field":"identityProvider","before":null,"after":"keycloak"},{"field":"externalSubject","before":null,"after":"subject-maria"},{"field":"status","before":null,"after":"pending"},{"field":"root","before":null,"after":false},{"field":"claimRoles","before":null,"after":[]},{"field":"manualRoles","before":null,"after":[]}]', '[]');
+INSERT INTO change_event (event_id, occurred_at, actor_id, entity_type, entity_id, entity_version, kind, correlation_id, format_version, changes, removed_links)
+VALUES ('019a1e00-0000-7000-8000-000000000605', '2026-11-24 12:00:00.000', '019a1e00-0000-7000-8000-000000000101', 'user', '019a1e00-0000-7000-8000-000000000103', 2, 'changed', '019a1e00-0000-7000-8000-000000000705', 1,
+        '[{"field":"status","before":"active","after":"disabled"}]', '[]');
 
 -- Places: a country and a city inside it.
 INSERT INTO place (id, name, sort_name, type, latitude, longitude, enclosed_by, version)

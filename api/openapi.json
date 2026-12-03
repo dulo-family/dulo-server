@@ -3356,6 +3356,11 @@
           "email" : {
             "type" : [ "string", "null" ]
           },
+          "firstSignIn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the user first signed in, which is when they became a user. Null for users from before the change history."
+          },
           "id" : {
             "type" : "string"
           },

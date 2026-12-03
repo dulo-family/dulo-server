@@ -22,6 +22,11 @@ record AdminUserResponse(
         @Schema(description = "Roles mapped from the provider's claims at the last sign-in.")
                 List<String> claimRoles,
         @Schema(description = "Roles an administrator assigned.") List<String> manualRoles,
+        @Schema(
+                        description =
+                                "When the user first signed in, which is when they became a user."
+                                        + " Null for users from before the change history.")
+                @Nullable Instant firstSignIn,
         Instant lastSignIn,
         @Schema(description = "Also the ETag; send it in If-Match to change the user.")
                 long version) {
@@ -40,6 +45,7 @@ record AdminUserResponse(
                 user.root(),
                 keys(user.claimRoles()),
                 keys(user.manualRoles()),
+                user.firstSignIn(),
                 user.lastSignIn(),
                 user.version());
     }
