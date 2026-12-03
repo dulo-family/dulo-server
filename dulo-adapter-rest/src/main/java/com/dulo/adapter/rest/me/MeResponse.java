@@ -2,7 +2,7 @@ package com.dulo.adapter.rest.me;
 
 import com.dulo.adapter.rest.access.FeatureAccess;
 import com.dulo.core.access.port.in.CurrentUserView;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.user.User;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,7 +20,9 @@ record MeResponse(
         @Schema(description = "True for the user who did the initial setup.") boolean root,
         @Schema(
                         description =
-                                "Role keys, from the identity provider's claims and assigned by hand.")
+                                "Role keys (viewer, contributor, editor, admin), from the"
+                                        + " identity provider's claims and assigned by hand. The"
+                                        + " highest one counts.")
                 List<String> roles,
         @Schema(
                         description =
@@ -36,7 +38,7 @@ record MeResponse(
                 user.displayName(),
                 user.status().name().toLowerCase(Locale.ROOT),
                 user.root(),
-                user.roles().stream().map(RoleKey::value).sorted().toList(),
+                user.roles().stream().map(Role::key).sorted().toList(),
                 FeatureAccess.from(view.permissions()));
     }
 }

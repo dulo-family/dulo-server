@@ -1,7 +1,6 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.access.port.out.UserRepository;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
@@ -32,11 +31,6 @@ public final class InMemoryUsers implements UserRepository {
         return this.users.values().stream()
                 .filter(u -> u.externalIdentity().equals(identity))
                 .findFirst();
-    }
-
-    @Override
-    public List<User> findAllWithRole(final RoleKey role) {
-        return this.users.values().stream().filter(u -> u.roles().contains(role)).toList();
     }
 
     @Override

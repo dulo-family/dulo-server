@@ -1,7 +1,7 @@
 package com.dulo.adapter.rest.admin;
 
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserChange;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.user.UserStatus;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,11 +20,14 @@ record UserChangeRequest(
                                 "`active` approves a pending user or reactivates a disabled one.",
                         allowableValues = {"active", "pending", "disabled"})
                 @Nullable String status,
-        @Schema(description = "Role keys, replacing the roles an administrator assigned.")
+        @Schema(
+                        description =
+                                "Role keys (viewer, contributor, editor, admin), replacing the"
+                                        + " roles an administrator assigned.")
                 @Nullable List<String> manualRoles) {
 
     /**
-     * @throws IllegalArgumentException for an unknown status or an invalid role key
+     * @throws IllegalArgumentException for an unknown status or role
      */
     UserChange toChange() {
         final String status = this.status;
@@ -38,8 +41,17 @@ record UserChangeRequest(
                                         new IllegalArgumentException(
                                                 "Unknown status '%s'".formatted(status)));
         final List<String> roles = this.manualRoles;
-        final Set<RoleKey> manualRoles =
-                roles == null ? null : roles.stream().map(RoleKey::new).collect(Collectors.toSet());
+        final Set<Role> manualRoles =
+                roles == null
+                        ? null
+                        : roles.stream()
+                                .map(key ->
+                                        Role.fromKey(key)
+                                                .orElseThrow(() ->
+                                                        new IllegalArgumentException(
+                                                                "Unknown role '%s'"
+                                                                        .formatted(key))))
+                                .collect(Collectors.toSet());
         return new UserChange(newStatus, manualRoles);
     }
 }

@@ -1,7 +1,7 @@
 package com.dulo.core.access.service;
 
 import com.dulo.core.audit.recording.RecordFields;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.user.User;
 
@@ -23,8 +23,8 @@ public final class UserFields implements RecordFields<User> {
 
     private UserFields() {}
 
-    private static List<String> keys(final Set<RoleKey> roles) {
-        return roles.stream().map(RoleKey::value).sorted().toList();
+    private static List<String> keys(final Set<Role> roles) {
+        return roles.stream().map(Role::key).sorted().toList();
     }
 
     @Override

@@ -3,7 +3,7 @@ package com.dulo.adapter.rest.setup;
 import com.dulo.adapter.rest.access.RoleResponse;
 import com.dulo.adapter.rest.tree.TreeResponse;
 import com.dulo.core.setup.port.in.SetupDefaults;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 record SetupDefaultsResponse(
-        @Schema(description = "The built-in roles with their default permissions.")
+        @Schema(description = "The built-in roles, from the most permissions to the fewest.")
                 List<RoleResponse> roles,
         @Schema(
                         description =
@@ -57,13 +57,13 @@ record SetupDefaultsResponse(
             final Map<String, String> mappings = new TreeMap<>();
             provider.roleMapping()
                     .byClaimValue()
-                    .forEach((value, role) -> mappings.put(value, role.value()));
+                    .forEach((value, role) -> mappings.put(value, role.key()));
             return new SetupIdentityProviderResponse(
                     provider.provider().id(),
                     provider.provider().displayName(),
                     provider.provider().type().key(),
                     mappings,
-                    provider.roleMapping().defaultRoleIfAny().map(RoleKey::value).orElse(null));
+                    provider.roleMapping().defaultRoleIfAny().map(Role::key).orElse(null));
         }
     }
 }

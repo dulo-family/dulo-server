@@ -1,6 +1,6 @@
 package com.dulo.domain.identity;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  *     family-admins -> admin}
  * @param defaultRole the role of users whose claims match no mapping
  */
-public record RoleMapping(Map<String, RoleKey> byClaimValue, @Nullable RoleKey defaultRole) {
+public record RoleMapping(Map<String, Role> byClaimValue, @Nullable Role defaultRole) {
 
     public RoleMapping {
         byClaimValue = Map.copyOf(byClaimValue);
@@ -29,14 +29,14 @@ public record RoleMapping(Map<String, RoleKey> byClaimValue, @Nullable RoleKey d
     }
 
     /** The roles the given claim values map to, empty when no mapping matches. */
-    public Set<RoleKey> mappedRoles(final Set<String> claimValues) {
+    public Set<Role> mappedRoles(final Set<String> claimValues) {
         return claimValues.stream()
                 .map(this.byClaimValue::get)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    public Optional<RoleKey> defaultRoleIfAny() {
+    public Optional<Role> defaultRoleIfAny() {
         return Optional.ofNullable(defaultRole);
     }
 }

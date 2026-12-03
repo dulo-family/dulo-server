@@ -2,7 +2,6 @@ package com.dulo.adapter.persistence.jpa;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.dulo.core.access.port.out.RoleRepository;
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.event.port.out.EventRepository;
@@ -12,10 +11,7 @@ import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.place.port.out.PlaceRepository;
 import com.dulo.core.shared.port.out.UnitOfWork;
 import com.dulo.core.tree.port.out.TreeSettingsRepository;
-import com.dulo.domain.access.Access;
-import com.dulo.domain.access.Permissions;
 import com.dulo.domain.access.Role;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeKind;
@@ -141,8 +137,8 @@ abstract class AbstractUpgradeIT {
         liquibase.afterPropertiesSet();
     }
 
-    /** The tables of the schema without a row, other than Liquibase's own. */
-    private static List<String> emptyTables(final DataSource dataSource) throws SQLException {
+    /** The tables of the schema in lowercase, other than Liquibase's and SQLite's own. */
+    private static List<String> tables(final DataSource dataSource) throws SQLException {
         final List<String> tables = new ArrayList<>();
         try (final Connection connection = dataSource.getConnection();
                 final ResultSet result =
@@ -154,21 +150,25 @@ abstract class AbstractUpgradeIT {
                                         "%",
                                         new String[] {"TABLE"})) {
             while (result.next()) {
-                tables.add(result.getString("TABLE_NAME"));
+                tables.add(result.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
             }
         }
-        final JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         return tables.stream()
-                .filter(table -> {
-                    final String name = table.toLowerCase(Locale.ROOT);
-                    return !name.startsWith("databasechangelog") && !name.startsWith("sqlite_");
-                })
+                .filter(name ->
+                        !name.startsWith("databasechangelog") && !name.startsWith("sqlite_"))
+                .sorted()
+                .toList();
+    }
+
+    /** The tables of the schema without a row, other than Liquibase's and SQLite's own. */
+    private static List<String> emptyTables(final DataSource dataSource) throws SQLException {
+        final JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        return tables(dataSource).stream()
                 .filter(table ->
                         Long.valueOf(0)
                                 .equals(
                                         jdbc.queryForObject(
                                                 "SELECT COUNT(*) FROM " + table, Long.class)))
-                .sorted()
                 .toList();
     }
 
@@ -255,8 +255,8 @@ abstract class AbstractUpgradeIT {
                                 "Иван Петров",
                                 UserStatus.ACTIVE,
                                 true,
-                                Set.of(new RoleKey("admin")),
-                                Set.of(new RoleKey("editor")),
+                                Set.of(Role.ADMIN),
+                                Set.of(Role.EDITOR),
                                 utc("2026-11-21T08:00:00Z"),
                                 4),
                         new User(
@@ -278,39 +278,17 @@ abstract class AbstractUpgradeIT {
                                 UserStatus.DISABLED,
                                 false,
                                 Set.of(),
-                                Set.of(new RoleKey("genealogist")),
+                                // The custom role is gone.
+                                Set.of(),
                                 utc("2026-11-23T10:45:00Z"),
                                 2));
     }
 
     @Test
-    void keepsTheRoles() {
-        assertThat(this.read(() -> this.bean(RoleRepository.class).findAll()))
-                .containsExactly(
-                        new Role(
-                                new RoleKey("admin"),
-                                "Administrator",
-                                true,
-                                new Permissions(
-                                        Map.of(
-                                                Feature.ADMINISTRATION,
-                                                Set.of(Access.VIEW, Access.EDIT, Access.DELETE))),
-                                0),
-                        new Role(
-                                new RoleKey("genealogist"),
-                                "Genealogist",
-                                false,
-                                new Permissions(
-                                        Map.of(
-                                                Feature.PEOPLE,
-                                                Set.of(Access.VIEW, Access.CREATE, Access.EDIT))),
-                                1),
-                        new Role(
-                                new RoleKey("viewer"),
-                                "Viewer",
-                                true,
-                                new Permissions(Map.of(Feature.PEOPLE, Set.of(Access.VIEW))),
-                                0));
+    void dropsTheRoleTables() throws SQLException {
+        assertThat(tables(this.bean(DataSource.class)))
+                .contains("dulo_user", "user_role")
+                .doesNotContain("dulo_role", "role_permission");
     }
 
     @Test

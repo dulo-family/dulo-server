@@ -1,6 +1,5 @@
 package com.dulo.core.access.port.out;
 
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
@@ -17,9 +16,6 @@ public interface UserRepository {
     Optional<User> findById(UserId id);
 
     Optional<User> findByExternalIdentity(ExternalIdentity identity);
-
-    /** The users who have the role, from claims or assigned by hand, oldest first. */
-    List<User> findAllWithRole(RoleKey role);
 
     /** Whether a root user exists, i.e. the initial setup is done. */
     boolean existsRoot();

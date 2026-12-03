@@ -1,63 +1,73 @@
 package com.dulo.domain.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.dulo.domain.feature.Feature;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+import java.util.Set;
 
 class RoleTest {
 
-    private static final RoleKey KEY = new RoleKey("x");
-
-    @ParameterizedTest
-    @ValueSource(strings = {"admin", "family-editor", "v2"})
-    void acceptsSlugKeys(final String key) {
-        assertThat(new RoleKey(key)).hasToString(key);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "Admin", "family_editor", "-admin", "admin-", "a--b", "a b"})
-    void rejectsOtherKeys(final String key) {
-        assertThatThrownBy(() -> new RoleKey(key)).isInstanceOf(IllegalArgumentException.class);
+    @Test
+    void eachLevelAllowsEverythingTheOneBeforeItDoes() {
+        final Role[] roles = Role.values();
+        for (int i = 1; i < roles.length; i++) {
+            assertThat(roles[i].permissions().covers(roles[i - 1].permissions()))
+                    .as("%s covers %s", roles[i], roles[i - 1])
+                    .isTrue();
+            assertThat(roles[i - 1].permissions().covers(roles[i].permissions()))
+                    .as("%s allows more than %s", roles[i], roles[i - 1])
+                    .isFalse();
+        }
     }
 
     @Test
-    void rejectsTooLongKeys() {
-        assertThat(new RoleKey("a".repeat(RoleKey.MAX_LENGTH)).value()).hasSize(50);
-        assertThatThrownBy(() -> new RoleKey("a".repeat(RoleKey.MAX_LENGTH + 1)))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "   "})
-    void rejectsBlankNames(final String name) {
-        assertThatThrownBy(() -> new Role(KEY, name, false, Permissions.none(), 0))
-                .isInstanceOf(IllegalArgumentException.class);
+    void onlyAdminAdministers() {
+        assertThat(Role.ADMIN.permissions()).isEqualTo(Permissions.all());
+        assertThat(List.of(Role.VIEWER, Role.CONTRIBUTOR, Role.EDITOR))
+                .noneMatch(r -> r.permissions().allows(Feature.ADMINISTRATION, Access.VIEW));
     }
 
     @Test
-    void rejectsTooLongNames() {
-        assertThatThrownBy(() ->
-                        new Role(
-                                KEY,
-                                "x".repeat(Role.NAME_MAX_LENGTH + 1),
-                                false,
-                                Permissions.none(),
-                                0))
-                .isInstanceOf(IllegalArgumentException.class);
+    void editorDeletesButContributorDoesNot() {
+        assertThat(Role.EDITOR.permissions().allows(Feature.PEOPLE, Access.DELETE)).isTrue();
+        assertThat(Role.CONTRIBUTOR.permissions().allows(Feature.PEOPLE, Access.EDIT)).isTrue();
+        assertThat(Role.CONTRIBUTOR.permissions().allows(Feature.PEOPLE, Access.DELETE)).isFalse();
     }
 
     @Test
-    void rejectsNegativeVersions() {
-        assertThatThrownBy(() -> new Role(KEY, "X", false, Permissions.none(), -1))
-                .isInstanceOf(IllegalArgumentException.class);
+    void viewerOnlyViews() {
+        final Permissions viewer = Role.VIEWER.permissions();
+
+        assertThat(viewer.allows(Feature.PLACES, Access.VIEW)).isTrue();
+        assertThat(viewer.allows(Feature.MAP_VIEW, Access.VIEW)).isTrue();
+        assertThat(viewer.allows(Feature.PLACES, Access.CREATE)).isFalse();
+        assertThat(viewer.allows(Feature.AUDIT_LOG, Access.VIEW)).isFalse();
     }
 
     @Test
-    void stripsNames() {
-        assertThat(new Role(KEY, "  Family  ", false, Permissions.none(), 0).name())
-                .isEqualTo("Family");
+    void viewsAreReadOnly() {
+        assertThat(Role.EDITOR.permissions().accessTo(Feature.TIMELINE))
+                .containsExactly(Access.VIEW);
+        assertThat(Role.EDITOR.permissions().accessTo(Feature.AUDIT_LOG))
+                .containsExactly(Access.VIEW);
+    }
+
+    @Test
+    void permissionsAreTheHighestRoles() {
+        assertThat(Role.permissionsOf(Set.of(Role.VIEWER, Role.EDITOR)))
+                .isEqualTo(Role.EDITOR.permissions());
+        assertThat(Role.permissionsOf(Set.of())).isEqualTo(Permissions.none());
+    }
+
+    @Test
+    void keysAreLowercase() {
+        assertThat(Role.ADMIN.key()).isEqualTo("admin");
+        assertThat(Role.ADMIN).hasToString("admin");
+        assertThat(Role.fromKey("Editor")).contains(Role.EDITOR);
+        assertThat(Role.fromKey("moderator")).isEmpty();
     }
 }

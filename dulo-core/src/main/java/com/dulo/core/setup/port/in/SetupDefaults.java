@@ -12,7 +12,7 @@ import java.util.Objects;
 /**
  * What the setup proposes, for the setup page to start from.
  *
- * @param roles the built-in roles with their default permissions
+ * @param roles the built-in roles, from the most permissions to the fewest
  * @param features every feature that can be switched, enabled unless the configuration forces it
  *     off; forced features are locked
  * @param identityProviders the configured providers and how their claims map to roles. These come

@@ -10,7 +10,10 @@ public enum EntityType {
     FAMILY(false),
     PERSON(false),
     PLACE(false),
-    /** A role: an administrative record. */
+    /**
+     * A role: an administrative record. The roles are built in now, so nothing records new changes
+     * of this type, but the history keeps the earlier ones.
+     */
     ROLE(true),
     /** The tree settings: an administrative record. */
     TREE(true),

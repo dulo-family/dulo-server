@@ -1,6 +1,5 @@
 package com.dulo.core.access.service;
 
-import com.dulo.core.access.port.out.RoleRepository;
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.tree.port.out.FeatureOverridesPort;
 import com.dulo.core.tree.port.out.TreeSettingsRepository;
@@ -9,7 +8,6 @@ import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.AccessDeniedException.Reason;
 import com.dulo.domain.access.Permissions;
 import com.dulo.domain.access.Role;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.user.Actor;
@@ -23,23 +21,20 @@ import java.util.Set;
 
 /**
  * Decides whether a user may perform an operation. Every use case calls it, so all APIs share the
- * same rules. Permissions are read from the database on every call, so changes to roles take effect
+ * same rules. Users are read from the database on every call, so changes to their roles take effect
  * immediately. Call it inside the use case's unit of work.
  */
 public class AccessPolicy {
 
     private final UserRepository users;
-    private final RoleRepository roles;
     private final TreeSettingsRepository trees;
     private final FeatureOverridesPort featureOverrides;
 
     public AccessPolicy(
             final UserRepository users,
-            final RoleRepository roles,
             final TreeSettingsRepository trees,
             final FeatureOverridesPort featureOverrides) {
         this.users = users;
-        this.roles = roles;
         this.trees = trees;
         this.featureOverrides = featureOverrides;
     }
@@ -117,23 +112,8 @@ public class AccessPolicy {
         return new Permissions(enabled);
     }
 
-    /**
-     * What a user's roles grant, whatever their status and whether the features are enabled:
-     * everything for root.
-     */
-    public Permissions grantedTo(final User user) {
-        return user.root() ? Permissions.all() : this.rolePermissions(user);
-    }
-
-    /** What the roles grant together; roles that don't exist grant nothing. */
-    public Permissions grantedBy(final Set<RoleKey> roles) {
-        return this.roles.findAllByKeys(roles).stream()
-                .map(Role::permissions)
-                .reduce(Permissions.none(), Permissions::union);
-    }
-
     private Permissions rolePermissions(final User user) {
-        return this.grantedBy(user.roles());
+        return Role.permissionsOf(user.roles());
     }
 
     private boolean isEnabled(final Feature feature) {

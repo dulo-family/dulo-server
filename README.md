@@ -36,7 +36,7 @@ are masked.
 
 Until the initial setup is done, the API answers 503, except for the setup itself. The server logs
 a one-time setup token (or uses `dulo.setup.token`). Sign in, then complete the setup with that
-token: it creates the tree and the roles, and you become the root user. The
+token: it creates the tree, and you become the root user. The
 [Authentication](https://dulo-family.github.io/dulo-server/authentication.html) page describes the
 steps.
 
@@ -90,17 +90,15 @@ works and how to test the API with Postman.
   the first sign-in. With `dulo.registration.mode: approval` (the default), new users wait for an
   administrator, unless a role mapping matches their claims. With `auto`, they're active right
   away.
-- **What they may do:** each role grants view, create, edit or delete access per feature. The
-  built-in roles are administrator, editor, contributor (no delete) and viewer. A user's roles
-  come from the provider's claims through `role-mappings` and `default-role`, plus roles an
-  administrator assigns.
-- **Root:** the user who completed the initial setup may do everything. Only root can change the
-  built-in roles.
-- **Administration:** administrators approve and disable users, assign roles, and manage roles and
-  the tree's settings through `/api/v1/admin/users`, `/api/v1/admin/roles` and
-  `PATCH /api/v1/tree`. Permissions are checked on every request, so a change applies at once.
-  Administrators other than root can only grant what they may do themselves, so a role that may
-  only approve users can't be used to become a full administrator. The
+- **What they may do:** Dulo has four roles, which are access levels. Each allows everything the
+  one before it does: `viewer` sees the family tree, `contributor` also adds and changes records,
+  `editor` also deletes them and reads the audit history, and `admin` may also administer users
+  and the tree's settings. A user's level is the highest of their roles: those the provider's
+  claims map to through `role-mappings` and `default-role`, and those an administrator assigns.
+- **Root:** the user who completed the initial setup may do everything.
+- **Administration:** administrators approve, disable and delete users, assign roles, and change
+  the tree's settings through `/api/v1/admin/users` and `PATCH /api/v1/tree`. Permissions are
+  checked on every request, so a change applies at once. The
   [Authentication](https://dulo-family.github.io/dulo-server/authentication.html) page explains the
   rules.
 
@@ -126,9 +124,10 @@ one of those changes, also after a deletion, with the links the deletion removed
 ### Audit history
 
 Every change is recorded with who made it, when, and the values before and after: changes to the
-family tree, and administrative changes such as role edits, user approvals and the initial setup.
+family tree, and administrative changes such as user approvals, role assignments and the initial
+setup.
 Users with view access to the `audit-log` feature read it through `/api/v1/audit`; changes to
-the tree settings, roles and users are visible to administrators only. The
+the tree settings and users are visible to administrators only. The
 [Audit history](https://dulo-family.github.io/dulo-server/audit.html) page explains how it works.
 
 ### Features

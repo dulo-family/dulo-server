@@ -29,8 +29,6 @@ public enum ProblemType {
     NOT_FOUND("not-found", HttpStatus.NOT_FOUND, "Not found"),
     PRECONDITION_REQUIRED(
             "precondition-required", HttpStatus.PRECONDITION_REQUIRED, "If-Match required"),
-    ROLE_EXISTS("role-exists", HttpStatus.CONFLICT, "Role exists"),
-    ROLE_IN_USE("role-in-use", HttpStatus.CONFLICT, "Role in use"),
     USER_ACTIVE("user-active", HttpStatus.CONFLICT, "User active"),
     HAS_LINKS("has-links", HttpStatus.CONFLICT, "Still linked"),
     RESTORE_CONFLICT("restore-conflict", HttpStatus.CONFLICT, "Links can't come back"),

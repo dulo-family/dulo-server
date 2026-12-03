@@ -3,15 +3,13 @@ package com.dulo.core.access.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.AccessDeniedException.Reason;
-import com.dulo.domain.access.DefaultRoles;
 import com.dulo.domain.access.Permissions;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.tree.TreeSettings;
@@ -39,11 +37,7 @@ class AccessPolicyTest {
                             "Smiths", null, EnumSet.of(Feature.PEOPLE, Feature.PLACES)));
     private FeatureOverrides overrides = FeatureOverrides.none();
     private final AccessPolicy policy =
-            new AccessPolicy(
-                    this.users,
-                    new InMemoryRoles(DefaultRoles.all()),
-                    this.trees,
-                    () -> this.overrides);
+            new AccessPolicy(this.users, this.trees, () -> this.overrides);
 
     private static void assertDenied(final Runnable check, final Reason reason) {
         assertThatThrownBy(check::run)
@@ -53,7 +47,7 @@ class AccessPolicyTest {
 
     @Test
     void rolesGrantAccess() {
-        final UserId viewer = this.user(UserStatus.ACTIVE, DefaultRoles.VIEWER);
+        final UserId viewer = this.user(UserStatus.ACTIVE, Role.VIEWER);
 
         final Actor actor = this.policy.require(viewer, Feature.PEOPLE, Access.VIEW);
 
@@ -65,19 +59,16 @@ class AccessPolicyTest {
     }
 
     @Test
-    void permissionsOfAllRolesAreCombined() {
-        final UserId user =
-                this.user(UserStatus.ACTIVE, DefaultRoles.VIEWER, DefaultRoles.CONTRIBUTOR);
+    void theHighestRoleCounts() {
+        final UserId user = this.user(UserStatus.ACTIVE, Role.VIEWER, Role.CONTRIBUTOR);
 
         assertThat(this.policy.require(user, Feature.PEOPLE, Access.CREATE).permissions())
-                .isEqualTo(
-                        this.permissionsOf(DefaultRoles.VIEWER)
-                                .union(this.permissionsOf(DefaultRoles.CONTRIBUTOR)));
+                .isEqualTo(Role.CONTRIBUTOR.permissions());
     }
 
     @Test
-    void unknownRolesGrantNothing() {
-        final UserId user = this.user(UserStatus.ACTIVE, new RoleKey("ghost"));
+    void noRolesGrantNothing() {
+        final UserId user = this.user(UserStatus.ACTIVE);
 
         assertThat(this.policy.requireActive(user).permissions()).isEqualTo(Permissions.none());
     }
@@ -103,7 +94,7 @@ class AccessPolicyTest {
 
     @Test
     void configurationOverridesTheStoredFeatureState() {
-        final UserId admin = this.user(UserStatus.ACTIVE, DefaultRoles.ADMIN);
+        final UserId admin = this.user(UserStatus.ACTIVE, Role.ADMIN);
         this.overrides =
                 new FeatureOverrides(Map.of(Feature.PEOPLE, false, Feature.MAP_VIEW, true));
 
@@ -116,7 +107,7 @@ class AccessPolicyTest {
     @Test
     void beforeSetupOnlyForcedAndAlwaysOnFeaturesAreEnabled() {
         this.trees.clear();
-        final UserId admin = this.user(UserStatus.ACTIVE, DefaultRoles.ADMIN);
+        final UserId admin = this.user(UserStatus.ACTIVE, Role.ADMIN);
         this.overrides = new FeatureOverrides(Map.of(Feature.TIMELINE, true));
 
         assertThat(this.policy.require(admin, Feature.ADMINISTRATION, Access.VIEW).id())
@@ -129,23 +120,15 @@ class AccessPolicyTest {
 
     @Test
     void inactiveAndUnknownUsersAreDenied() {
-        final UserId pending = this.user(UserStatus.PENDING, DefaultRoles.ADMIN);
-        final UserId disabled = this.user(UserStatus.DISABLED, DefaultRoles.ADMIN);
+        final UserId pending = this.user(UserStatus.PENDING, Role.ADMIN);
+        final UserId disabled = this.user(UserStatus.DISABLED, Role.ADMIN);
 
         assertDenied(() -> this.policy.requireActive(pending), Reason.ACCOUNT_PENDING);
         assertDenied(() -> this.policy.requireActive(disabled), Reason.ACCOUNT_DISABLED);
         assertDenied(() -> this.policy.requireActive(UserId.newId()), Reason.UNKNOWN_USER);
     }
 
-    private Permissions permissionsOf(final RoleKey key) {
-        return DefaultRoles.all().stream()
-                .filter(r -> r.key().equals(key))
-                .findFirst()
-                .orElseThrow()
-                .permissions();
-    }
-
-    private UserId user(final UserStatus status, final RoleKey... roles) {
+    private UserId user(final UserStatus status, final Role... roles) {
         return this.users.save(this.newUser(status).withManualRoles(Set.of(roles))).id();
     }
 

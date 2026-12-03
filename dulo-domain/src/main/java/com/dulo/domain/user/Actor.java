@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * A signed-in, active user, with the permissions resolved for the current request.
  *
- * @param permissions the union of the user's role permissions; everything for the root user
+ * @param permissions what the user's highest role allows; everything for the root user
  */
 public record Actor(UserId id, boolean root, Permissions permissions) {
 

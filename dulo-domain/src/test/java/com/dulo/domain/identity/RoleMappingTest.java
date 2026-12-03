@@ -2,7 +2,7 @@ package com.dulo.domain.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,24 +11,21 @@ import java.util.Set;
 
 class RoleMappingTest {
 
-    private static final RoleKey ADMIN = new RoleKey("admin");
-    private static final RoleKey EDITOR = new RoleKey("editor");
-    private static final RoleKey VIEWER = new RoleKey("viewer");
-
     private static final RoleMapping MAPPING =
-            new RoleMapping(Map.of("family-admins", ADMIN, "family", EDITOR), VIEWER);
+            new RoleMapping(
+                    Map.of("family-admins", Role.ADMIN, "family", Role.EDITOR), Role.VIEWER);
 
     @Test
     void mapsEveryMatchingClaimValue() {
         assertThat(MAPPING.mappedRoles(Set.of("family-admins", "family", "other")))
-                .containsExactlyInAnyOrder(ADMIN, EDITOR);
-        assertThat(MAPPING.mappedRoles(Set.of("family"))).containsExactly(EDITOR);
+                .containsExactlyInAnyOrder(Role.ADMIN, Role.EDITOR);
+        assertThat(MAPPING.mappedRoles(Set.of("family"))).containsExactly(Role.EDITOR);
     }
 
     @Test
     void mapsNothingWithoutAMatch() {
         assertThat(MAPPING.mappedRoles(Set.of("other"))).isEmpty();
-        assertThat(MAPPING.defaultRoleIfAny()).contains(VIEWER);
+        assertThat(MAPPING.defaultRoleIfAny()).contains(Role.VIEWER);
     }
 
     @Test

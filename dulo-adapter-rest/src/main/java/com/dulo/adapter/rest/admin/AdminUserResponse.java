@@ -1,6 +1,6 @@
 package com.dulo.adapter.rest.admin;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.user.User;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,8 +26,8 @@ record AdminUserResponse(
         @Schema(description = "Also the ETag; send it in If-Match to change the user.")
                 long version) {
 
-    private static List<String> keys(final Set<RoleKey> roles) {
-        return roles.stream().map(RoleKey::value).sorted().toList();
+    private static List<String> keys(final Set<Role> roles) {
+        return roles.stream().map(Role::key).sorted().toList();
     }
 
     static AdminUserResponse from(final User user) {

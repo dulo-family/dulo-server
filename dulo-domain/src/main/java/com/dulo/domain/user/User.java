@@ -1,6 +1,6 @@
 package com.dulo.domain.user;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 
 import org.jspecify.annotations.Nullable;
 
@@ -26,8 +26,8 @@ public record User(
         @Nullable String displayName,
         UserStatus status,
         boolean root,
-        Set<RoleKey> claimRoles,
-        Set<RoleKey> manualRoles,
+        Set<Role> claimRoles,
+        Set<Role> manualRoles,
         Instant lastSignIn,
         long version) {
 
@@ -57,7 +57,7 @@ public record User(
             final @Nullable String email,
             final @Nullable String displayName,
             final UserStatus status,
-            final Set<RoleKey> claimRoles,
+            final Set<Role> claimRoles,
             final Instant signedInAt) {
         return new User(
                 UserId.newId(),
@@ -85,8 +85,8 @@ public record User(
     }
 
     /** All roles of the user: from claims and assigned by hand. */
-    public Set<RoleKey> roles() {
-        final Set<RoleKey> roles = new HashSet<>(claimRoles);
+    public Set<Role> roles() {
+        final Set<Role> roles = new HashSet<>(claimRoles);
         roles.addAll(manualRoles);
         return Set.copyOf(roles);
     }
@@ -95,7 +95,7 @@ public record User(
     public User signedIn(
             final @Nullable String email,
             final @Nullable String displayName,
-            final Set<RoleKey> claimRoles,
+            final Set<Role> claimRoles,
             final Instant signedInAt) {
         return new User(
                 id,
@@ -124,7 +124,7 @@ public record User(
                 version);
     }
 
-    public User withManualRoles(final Set<RoleKey> manualRoles) {
+    public User withManualRoles(final Set<Role> manualRoles) {
         return new User(
                 id,
                 externalIdentity,

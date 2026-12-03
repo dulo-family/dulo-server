@@ -17,7 +17,7 @@ import com.dulo.core.shared.port.in.RestoreConflictException;
 import com.dulo.core.shared.port.in.VersionRequiredException;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeKind;
@@ -56,7 +56,7 @@ class RestoreTest {
     private final PlaceService places = this.tree.placeService();
     private final FamilyService families = this.tree.familyService();
     private final EventService events = this.tree.eventService();
-    private final UserId editor = this.tree.user(DefaultRoles.EDITOR);
+    private final UserId editor = this.tree.user(Role.EDITOR);
 
     private static PersonContent named(final String given) {
         return new PersonContent(
@@ -333,7 +333,7 @@ class RestoreTest {
         final Person anna = this.person("Anna");
         this.people.deletePerson(this.editor, anna.id(), anna.version(), false);
         final List<ChangeEvent> history = this.history(EntityType.PERSON, anna.id());
-        final UserId viewer = this.tree.user(DefaultRoles.VIEWER);
+        final UserId viewer = this.tree.user(Role.VIEWER);
 
         assertThatThrownBy(() ->
                         this.people.restorePerson(
@@ -356,7 +356,7 @@ class RestoreTest {
                                 false))
                 .isInstanceOf(NotFoundException.class);
         // A contributor may create, so they may bring back a deleted person.
-        final UserId contributor = this.tree.user(DefaultRoles.CONTRIBUTOR);
+        final UserId contributor = this.tree.user(Role.CONTRIBUTOR);
         assertThat(
                         this.people.restorePerson(
                                 contributor, anna.id(), history.getFirst().id(), null, false))

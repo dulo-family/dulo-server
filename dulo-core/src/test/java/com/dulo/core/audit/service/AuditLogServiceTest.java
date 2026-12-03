@@ -4,18 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dulo.core.access.service.AccessPolicy;
-import com.dulo.core.access.service.RoleFields;
+import com.dulo.core.access.service.UserFields;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
 import com.dulo.core.audit.recording.ChangeSet;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.core.testing.Users;
 import com.dulo.core.tree.service.TreeFields;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.EntityType;
@@ -23,6 +21,7 @@ import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.tree.TreeSettings;
+import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserStatus;
 
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 class AuditLogServiceTest {
 
@@ -43,23 +43,18 @@ class AuditLogServiceTest {
     private final AuditLogService service =
             new AuditLogService(
                     this.events,
-                    new AccessPolicy(
-                            this.users,
-                            new InMemoryRoles(DefaultRoles.all()),
-                            this.trees,
-                            FeatureOverrides::none),
+                    new AccessPolicy(this.users, this.trees, FeatureOverrides::none),
                     new DirectUnitOfWork());
-    private final UserId admin =
-            this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.ADMIN)).id();
-    private final UserId editor =
-            this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.EDITOR)).id();
+    private final UserId admin = this.users.save(Users.user(UserStatus.ACTIVE, Role.ADMIN)).id();
+    private final UserId editor = this.users.save(Users.user(UserStatus.ACTIVE, Role.EDITOR)).id();
 
-    /** Records a role change by the admin and a tree change by the editor, 5 events in all. */
+    private final List<User> newUsers =
+            Stream.of(Role.values()).map(role -> Users.user(UserStatus.ACTIVE, role)).toList();
+
+    /** Records four new users by the admin and a tree change by the editor, 5 events in all. */
     private void recordSomeChanges() {
         final ChangeSet byAdmin = this.events.recorder().changeSet(this.admin);
-        for (final Role role : DefaultRoles.all()) {
-            byAdmin.created(RoleFields.INSTANCE, role);
-        }
+        this.newUsers.forEach(user -> byAdmin.created(UserFields.INSTANCE, user));
         final TreeSettings tree = this.trees.find().orElseThrow();
         this.events
                 .recorder()
@@ -93,9 +88,10 @@ class AuditLogServiceTest {
     void filtersByTypeIdActorAndTime() {
         this.recordSomeChanges();
 
-        assertThat(this.page(new AuditFilter(EntityType.ROLE, "editor", null, null, null)))
+        final String userId = UserFields.INSTANCE.id(this.newUsers.getFirst());
+        assertThat(this.page(new AuditFilter(EntityType.USER, userId, null, null, null)))
                 .singleElement()
-                .satisfies(event -> assertThat(event.entityId()).isEqualTo("editor"));
+                .satisfies(event -> assertThat(event.entityId()).isEqualTo(userId));
         assertThat(this.page(new AuditFilter(null, null, this.editor, null, null)))
                 .singleElement()
                 .satisfies(event -> assertThat(event.entityType()).isEqualTo(EntityType.TREE));
@@ -131,8 +127,7 @@ class AuditLogServiceTest {
 
     @Test
     void needsTheAuditLogFeatureAValidCursorAndLimit() {
-        final UserId viewer =
-                this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.VIEWER)).id();
+        final UserId viewer = this.users.save(Users.user(UserStatus.ACTIVE, Role.VIEWER)).id();
 
         assertThatThrownBy(() -> this.service.changes(viewer, AuditFilter.all(), null, 50))
                 .isInstanceOf(AccessDeniedException.class);

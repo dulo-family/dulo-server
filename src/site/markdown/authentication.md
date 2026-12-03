@@ -86,21 +86,29 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
 - New users are **active** when `dulo.registration.mode` is `auto`, or when a role mapping matches
   their claims. Otherwise they are **pending** until an administrator approves them.
 - A pending user becomes active as soon as a later sign-in matches a role mapping.
-- `role-mappings` maps each value of the provider's roles claim to one Dulo role, e.g.
-  `dulo-admins: admin`. A user with several matching values gets each of their roles. A group
-  that needs more permissions maps to a role that has them. A list of roles per value is
-  rejected at startup.
+- Dulo has four built-in roles, which are access levels. Each allows everything the one before it
+  does:
+
+  | Role          | May                                                                   |
+  |---------------|-----------------------------------------------------------------------|
+  | `viewer`      | see the people, families, events and places, and the views over them. |
+  | `contributor` | also add and change records.                                          |
+  | `editor`      | also delete records, and read the audit history.                      |
+  | `admin`       | do everything, including the administration of users and the tree.   |
+
+  There are no other roles. A user's level is the highest of their roles.
+- `role-mappings` maps each value of the provider's roles claim to one of these roles, e.g.
+  `dulo-admins: admin`, and `default-role` names one too. Any other value, or a list of roles per
+  claim value, stops the server at startup.
 - A user's roles are the roles mapped from the provider's claims, which are recomputed at every
   sign-in, plus the roles an administrator assigns. Users whose claims match no mapping get the
-  provider's `default-role`.
+  provider's `default-role`. The provider's roles are the minimum: an administrator can raise a
+  user's level by hand, but not lower it below what the provider gives.
 - Google sends no group claims, so Google users depend on the default role and on roles assigned
   by hand.
-- Administrators (edit access to the `administration` feature, which the built-in admin role has)
-  approve, disable and reactivate users and assign roles with `PATCH /api/v1/admin/users/{id}`,
-  and manage roles at `/api/v1/admin/roles`. Nobody can change their own status or the root
-  user's. Only root can change the built-in roles, and nobody can delete them. A role that users
-  have or that an identity provider maps to can't be deleted.
-- Administrators with delete access to `administration` delete users who wait for approval or
+- Administrators approve, disable and reactivate users and assign roles with
+  `PATCH /api/v1/admin/users/{id}`. Nobody can change their own status or the root user's.
+- Administrators delete users who wait for approval or
   are disabled with `DELETE /api/v1/admin/users/{id}`, for example a stranger who signed in, or
   someone who left the family. An active user must be disabled first (`409`,
   `urn:dulo:problem:user-active`), and nobody can delete themselves or the root user. Deleting
@@ -108,24 +116,12 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
   working, and API calls with an access token they still hold answer `401`. The change history
   keeps their earlier changes and records the deletion. If the person signs in again, they get a
   new account, which is pending or active as for any new user.
-- **Partial administrators stay partial.** Unless they're root, administrators can only grant
-  what they may do themselves:
-  - every role they assign must grant no more than their own roles do;
-  - they can only change users who may do no more than they may;
-  - they can only create, change or delete roles within their own permissions.
-
-  The reason: without these rules, a role meant only to approve new users (for example
-  `administration: [view, edit]`) could give its holder the admin role, or widen itself to every
-  permission, which would make any administration access the same as full administration. With
-  them, the built-in admin role, which has every permission, works as before, and a narrower role
-  stays as narrow as root made it. To let a moderator hand out a role, give the moderator's role at
-  least that role's permissions.
 - Changes send the version they're based on in `If-Match` (the `ETag` of the last read), so a
   change to an outdated copy fails with 412 instead of overwriting someone else's change.
 
 ## Initial setup
 
-A new server has no tree, no roles and no administrator. Until the setup is done, every API call
+A new server has no tree and no administrator. Until the setup is done, every API call
 except the setup itself, `/api/v1/identity-providers`, `/api/v1/me` and the API description
 answers **503** with the problem type `urn:dulo:problem:setup-required`.
 
@@ -148,16 +144,14 @@ sequenceDiagram
     API-->>A: Built-in roles, features, providers and their role mappings
     A->>API: GET /api/v1/setup/config, X-Dulo-Setup-Token: …
     API-->>A: The merged configuration, secrets masked
-    A->>API: POST /api/v1/setup, Bearer …, X-Dulo-Setup-Token: … (tree, features, roles)
-    API->>API: Creates the tree and the roles, makes the caller root (one transaction)
+    A->>API: POST /api/v1/setup, Bearer …, X-Dulo-Setup-Token: … (tree, features)
+    API->>API: Creates the tree, makes the caller root (one transaction)
     API-->>A: 201, the tree
 </pre>
 
 - `GET /api/v1/setup/status` is public. The defaults and the configuration need the setup token.
 - `POST /api/v1/setup` needs an access token and the setup token. Its body has the tree's name,
-  description and enabled features, and optionally roles. Built-in roles that the body leaves out
-  get their default permissions. Every role an identity provider's `role-mappings` or
-  `default-role` names must exist, or the request is rejected with 400.
+  description and enabled features.
 - The setup works once. Afterwards the setup endpoints answer 409 `urn:dulo:problem:setup-completed`.
 
 ## Testing with Postman

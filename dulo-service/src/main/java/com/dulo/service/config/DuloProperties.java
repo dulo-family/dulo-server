@@ -1,5 +1,6 @@
 package com.dulo.service.config;
 
+import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 
@@ -203,12 +204,14 @@ public record DuloProperties(
                     @DefaultValue
                     Claims claims,
             @ConfigDoc(
-                            "Maps each value of the roles claim to one Dulo role, e.g."
-                                    + " {dulo-admins: admin}.")
+                            "Maps each value of the roles claim to one Dulo role: viewer,"
+                                    + " contributor, editor or admin, e.g. {dulo-admins: admin}.")
                     @DefaultValue
-                    Map<String, String> roleMappings,
-            @ConfigDoc("Dulo role for users whose claims match no role mapping.")
-                    @Nullable String defaultRole) {
+                    Map<String, Role> roleMappings,
+            @ConfigDoc(
+                            "Dulo role for users whose claims match no role mapping: viewer,"
+                                    + " contributor, editor or admin.")
+                    @Nullable Role defaultRole) {
 
         /**
          * How a YAML list binds into the map: {@code dulo-admins: [admin]} becomes the key {@code

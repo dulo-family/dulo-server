@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-import com.dulo.core.access.port.out.RoleRepository;
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.identity.port.in.ExternalSignIn;
@@ -12,10 +11,7 @@ import com.dulo.core.identity.port.in.SignInUseCase;
 import com.dulo.core.identity.port.in.SigningKeyUseCase;
 import com.dulo.core.shared.port.out.UnitOfWork;
 import com.dulo.core.tree.port.out.TreeSettingsRepository;
-import com.dulo.domain.access.Access;
-import com.dulo.domain.access.Permissions;
 import com.dulo.domain.access.Role;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeEventQuery;
@@ -23,7 +19,6 @@ import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.FieldChange;
 import com.dulo.domain.audit.Link;
-import com.dulo.domain.feature.Feature;
 import com.dulo.domain.identity.SigningKey;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.tree.TreeSettings;
@@ -136,7 +131,6 @@ abstract class AbstractApiIT {
 
     @Autowired TreeSettingsRepository trees;
     @Autowired UserRepository users;
-    @Autowired RoleRepository roles;
     @Autowired SignInUseCase signIn;
     @Autowired SigningKeyUseCase signingKeys;
     @Autowired UnitOfWork unitOfWork;
@@ -458,7 +452,8 @@ abstract class AbstractApiIT {
         final JsonNode defaults =
                 JSON.readTree(
                         this.send("GET", "/api/v1/setup/defaults", null, SETUP_TOKEN, null).body());
-        assertThat(defaults.path("roles")).hasSize(4);
+        assertThat(defaults.path("roles").findValuesAsString("key"))
+                .containsExactly("admin", "editor", "contributor", "viewer");
         assertThat(defaults.path("registrationMode").asString()).isEqualTo("approval");
         final JsonNode mock = defaults.path("identityProviders").get(0);
         assertThat(mock.path("id").asString()).isEqualTo("mock");
@@ -476,9 +471,7 @@ abstract class AbstractApiIT {
         final String request =
                 """
                 {"name": "The Smiths", "description": "Since 1820",
-                 "enabledFeatures": ["people", "map-view"],
-                 "roles": [{"key": "it-family", "name": "Family",
-                            "permissions": [{"feature": "people", "access": ["view", "edit"]}]}]}
+                 "enabledFeatures": ["people", "map-view"]}
                 """;
         assertThat(this.send("POST", "/api/v1/setup", null, SETUP_TOKEN, request).statusCode())
                 .isEqualTo(401);
@@ -531,11 +524,6 @@ abstract class AbstractApiIT {
         // Enabled in the request, but forced off by configuration.
         assertThat(feature(tree, "map-view").path("enabled").asBoolean()).isFalse();
         assertThat(feature(tree, "map-view").path("locked").asBoolean()).isTrue();
-        assertThat(unitOfWork.read(() -> roles.find(new RoleKey("it-family"))))
-                .hasValueSatisfying(role ->
-                        assertThat(role.permissions().allows(Feature.PEOPLE, Access.EDIT))
-                                .isTrue());
-        assertThat(unitOfWork.read(() -> roles.find(new RoleKey("viewer")))).isPresent();
     }
 
     @Test
@@ -589,7 +577,6 @@ abstract class AbstractApiIT {
         final HttpResponse<String> forbidden = this.get("/api/v1/admin/users", newcomer);
         assertThat(forbidden.statusCode()).isEqualTo(403);
         assertThat(problemType(forbidden)).isEqualTo("urn:dulo:problem:forbidden");
-        assertThat(this.get("/api/v1/admin/roles", newcomer).statusCode()).isEqualTo(403);
 
         // Administrators can't lock themselves out.
         final String adminId =
@@ -704,206 +691,40 @@ abstract class AbstractApiIT {
     }
 
     @Test
-    void administratorsManageRoles() throws Exception {
+    void theRolesAreBuiltIn() throws Exception {
         this.completeSetupIfPending();
-        final String admin =
-                this.client()
-                        .signIn("it-role-admin", "{\"groups\": [\"family-admins\"]}")
-                        .accessToken();
-        final String root = this.client().signIn("it-root", "{}").accessToken();
-        final String role =
-                """
-                {"key": "it-helpers", "name": "Helpers",
-                 "permissions": [{"feature": "places", "access": ["view", "create"]}]}
-                """;
-
-        final HttpResponse<String> created = this.call("POST", "/api/v1/admin/roles", admin, role);
-        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
-        assertThat(created.headers().firstValue("Location"))
-                .hasValue("/api/v1/admin/roles/it-helpers");
-        final HttpResponse<String> duplicate =
-                this.call("POST", "/api/v1/admin/roles", admin, role);
-        assertThat(duplicate.statusCode()).isEqualTo(409);
-        assertThat(problemType(duplicate)).isEqualTo("urn:dulo:problem:role-exists");
-        final HttpResponse<String> renamed =
-                this.call(
-                        "PATCH",
-                        "/api/v1/admin/roles/it-helpers",
-                        admin,
-                        "{\"name\": \"Helpers of the tree\"}",
-                        "If-Match",
-                        created.headers().firstValue("ETag").orElseThrow());
-        assertThat(renamed.statusCode()).isEqualTo(200);
-        final JsonNode helpers = JSON.readTree(renamed.body());
-        assertThat(helpers.path("name").asString()).isEqualTo("Helpers of the tree");
-        assertThat(helpers.path("permissions").get(0).path("access")).hasSize(2);
-        assertThat(
-                        JSON.readTree(this.get("/api/v1/admin/roles", admin).body())
-                                .findValuesAsString("key"))
-                .contains("admin", "viewer", "it-helpers");
-
-        // Built-in roles: only root changes them, nobody deletes them.
-        final String viewerETag =
-                this.get("/api/v1/admin/roles/viewer", admin)
-                        .headers()
-                        .firstValue("ETag")
-                        .orElseThrow();
-        final String sameName = "{\"name\": \"Viewer\"}";
-        assertThat(
-                        this.call(
-                                        "PATCH",
-                                        "/api/v1/admin/roles/viewer",
-                                        admin,
-                                        sameName,
-                                        "If-Match",
-                                        viewerETag)
-                                .statusCode())
-                .isEqualTo(403);
-        final HttpResponse<String> byRoot =
-                this.call(
-                        "PATCH",
-                        "/api/v1/admin/roles/viewer",
-                        root,
-                        sameName,
-                        "If-Match",
-                        viewerETag);
-        assertThat(byRoot.statusCode()).as(byRoot.body()).isEqualTo(200);
-        assertThat(
-                        this.call(
-                                        "DELETE",
-                                        "/api/v1/admin/roles/viewer",
-                                        root,
-                                        null,
-                                        "If-Match",
-                                        byRoot.headers().firstValue("ETag").orElseThrow())
-                                .statusCode())
-                .isEqualTo(400);
-
-        // A role in use stays; an unused one goes.
-        final String helperId =
-                JSON.readTree(
-                                this.get(
-                                                "/api/v1/me",
-                                                this.client()
-                                                        .signIn("it-helper", "{}")
-                                                        .accessToken())
-                                        .body())
-                        .path("id")
-                        .asString();
-        final String helperPath = "/api/v1/admin/users/" + helperId;
-        assertThat(
-                        this.call(
-                                        "PATCH",
-                                        helperPath,
-                                        admin,
-                                        "{\"manualRoles\": [\"it-helpers\"]}",
-                                        "If-Match",
-                                        this.get(helperPath, admin)
-                                                .headers()
-                                                .firstValue("ETag")
-                                                .orElseThrow())
-                                .statusCode())
-                .isEqualTo(200);
-        final String helpersETag = renamed.headers().firstValue("ETag").orElseThrow();
-        final HttpResponse<String> inUse =
-                this.call(
-                        "DELETE",
-                        "/api/v1/admin/roles/it-helpers",
-                        admin,
-                        null,
-                        "If-Match",
-                        helpersETag);
-        assertThat(inUse.statusCode()).isEqualTo(409);
-        assertThat(problemType(inUse)).isEqualTo("urn:dulo:problem:role-in-use");
-        final JsonNode usage = JSON.readTree(inUse.body());
-        assertThat(usage.path("users")).hasSize(1);
-        assertThat(usage.path("users").get(0).asString()).isEqualTo(helperId);
-        assertThat(usage.path("identityProviders")).isEmpty();
-        assertThat(usage.path("detail").asString()).contains("1 user has it");
-        assertThat(
-                        this.call(
-                                        "PATCH",
-                                        helperPath,
-                                        admin,
-                                        "{\"manualRoles\": []}",
-                                        "If-Match",
-                                        this.get(helperPath, admin)
-                                                .headers()
-                                                .firstValue("ETag")
-                                                .orElseThrow())
-                                .statusCode())
-                .isEqualTo(200);
-        assertThat(
-                        this.call(
-                                        "DELETE",
-                                        "/api/v1/admin/roles/it-helpers",
-                                        admin,
-                                        null,
-                                        "If-Match",
-                                        helpersETag)
-                                .statusCode())
-                .isEqualTo(204);
-        final HttpResponse<String> gone = this.get("/api/v1/admin/roles/it-helpers", admin);
-        assertThat(gone.statusCode()).isEqualTo(404);
-        assertThat(problemType(gone)).isEqualTo("urn:dulo:problem:not-found");
-    }
-
-    @Test
-    void partialAdministratorsCantGrantMoreThanTheyHave() throws Exception {
-        this.completeSetupIfPending();
-        final String root = this.client().signIn("it-root", "{}").accessToken();
-        final String moderator = this.client().signIn("it-moderator", "{}").accessToken();
-        final String moderatorPath =
+        final String admin = this.signInAsAdmin("it-roles-admin");
+        final String helper = this.client().signIn("it-roles-helper", "{}").accessToken();
+        final String helperPath =
                 "/api/v1/admin/users/"
-                        + JSON.readTree(this.get("/api/v1/me", moderator).body())
+                        + JSON.readTree(this.get("/api/v1/me", helper).body())
                                 .path("id")
                                 .asString();
 
-        // Root makes a role that may approve users and see people, and gives it to the moderator.
-        final HttpResponse<String> created =
-                this.call(
-                        "POST",
-                        "/api/v1/admin/roles",
-                        root,
-                        """
-                        {"key": "it-moderators", "name": "Moderators",
-                         "permissions": [{"feature": "administration", "access": ["view", "edit"]},
-                                         {"feature": "people", "access": ["view"]}]}
-                        """);
-        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
-        final HttpResponse<String> assigned =
-                this.call(
-                        "PATCH",
-                        moderatorPath,
-                        root,
-                        "{\"status\": \"active\", \"manualRoles\": [\"it-moderators\"]}",
-                        "If-Match",
-                        this.get(moderatorPath, root).headers().firstValue("ETag").orElseThrow());
-        assertThat(assigned.statusCode()).as(assigned.body()).isEqualTo(200);
+        // There is no role API any more.
+        assertThat(this.get("/api/v1/admin/roles", admin).statusCode()).isEqualTo(404);
+        assertThat(
+                        this.call(
+                                        "POST",
+                                        "/api/v1/admin/roles",
+                                        admin,
+                                        "{\"key\": \"it-helpers\", \"name\": \"Helpers\"}")
+                                .statusCode())
+                .isEqualTo(404);
 
-        // The moderator can't make themselves an administrator, nor widen their role.
-        final HttpResponse<String> selfPromotion =
+        // Every administrator may make someone an administrator.
+        final HttpResponse<String> promoted =
                 this.call(
                         "PATCH",
-                        moderatorPath,
-                        moderator,
-                        "{\"manualRoles\": [\"it-moderators\", \"admin\"]}",
+                        helperPath,
+                        admin,
+                        "{\"status\": \"active\", \"manualRoles\": [\"admin\"]}",
                         "If-Match",
-                        assigned.headers().firstValue("ETag").orElseThrow());
-        assertThat(selfPromotion.statusCode()).isEqualTo(403);
-        assertThat(problemType(selfPromotion)).isEqualTo("urn:dulo:problem:forbidden");
-        assertThat(JSON.readTree(selfPromotion.body()).path("detail").asString())
-                .contains("'admin'");
-        final HttpResponse<String> widened =
-                this.call(
-                        "PATCH",
-                        "/api/v1/admin/roles/it-moderators",
-                        moderator,
-                        "{\"permissions\": [{\"feature\": \"administration\","
-                                + " \"access\": [\"view\", \"create\", \"edit\", \"delete\"]}]}",
-                        "If-Match",
-                        created.headers().firstValue("ETag").orElseThrow());
-        assertThat(widened.statusCode()).isEqualTo(403);
+                        this.get(helperPath, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(promoted.statusCode()).as(promoted.body()).isEqualTo(200);
+        final JsonNode me = JSON.readTree(this.get("/api/v1/me", helper).body());
+        assertThat(me.path("roles").get(0).asString()).isEqualTo("admin");
+        assertThat(this.get("/api/v1/admin/users", helper).statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -975,58 +796,64 @@ abstract class AbstractApiIT {
                         treeETag);
         assertThat(enabled.statusCode()).as(enabled.body()).isEqualTo(200);
 
-        // A role created, renamed and deleted: three events, newest first.
-        final HttpResponse<String> created =
-                this.call(
-                        "POST",
-                        "/api/v1/admin/roles",
-                        admin,
-                        "{\"key\": \"it-audited\", \"name\": \"Audited\", \"permissions\": []}");
-        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
-        final HttpResponse<String> renamed =
+        // A user approved, disabled and deleted: with their sign-in, four events, newest first.
+        final String audited = this.client().signIn("it-audited", "{}").accessToken();
+        final String auditedId =
+                JSON.readTree(this.get("/api/v1/me", audited).body()).path("id").asString();
+        final String auditedPath = "/api/v1/admin/users/" + auditedId;
+        final HttpResponse<String> approved =
                 this.call(
                         "PATCH",
-                        "/api/v1/admin/roles/it-audited",
+                        auditedPath,
                         admin,
-                        "{\"name\": \"Audited again\"}",
+                        "{\"status\": \"active\"}",
                         "If-Match",
-                        created.headers().firstValue("ETag").orElseThrow());
-        assertThat(renamed.statusCode()).as(renamed.body()).isEqualTo(200);
+                        this.get(auditedPath, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(approved.statusCode()).as(approved.body()).isEqualTo(200);
+        final HttpResponse<String> disabled =
+                this.call(
+                        "PATCH",
+                        auditedPath,
+                        admin,
+                        "{\"status\": \"disabled\"}",
+                        "If-Match",
+                        approved.headers().firstValue("ETag").orElseThrow());
+        assertThat(disabled.statusCode()).as(disabled.body()).isEqualTo(200);
         assertThat(
                         this.call(
                                         "DELETE",
-                                        "/api/v1/admin/roles/it-audited",
+                                        auditedPath,
                                         admin,
                                         null,
                                         "If-Match",
-                                        renamed.headers().firstValue("ETag").orElseThrow())
+                                        disabled.headers().firstValue("ETag").orElseThrow())
                                 .statusCode())
                 .isEqualTo(204);
-        final String rolePath = "/api/v1/audit?entityType=role&entityId=it-audited";
-        final HttpResponse<String> history = this.get(rolePath, admin);
+        final String userPath = "/api/v1/audit?entityType=user&entityId=" + auditedId;
+        final HttpResponse<String> history = this.get(userPath, admin);
         assertThat(history.statusCode()).as(history.body()).isEqualTo(200);
         final JsonNode events = JSON.readTree(history.body()).path("items");
         assertThat(events.findValuesAsString("kind"))
-                .containsExactly("deleted", "changed", "created");
-        assertThat(events.findValuesAsString("actor")).containsOnly(adminId);
-        final JsonNode rename = events.get(1);
-        assertThat(rename.path("entityVersion").asLong()).isEqualTo(1);
-        assertThat(rename.path("changes")).hasSize(1);
-        assertThat(rename.path("changes").get(0).path("field").asString()).isEqualTo("name");
-        assertThat(rename.path("changes").get(0).path("before").asString()).isEqualTo("Audited");
-        assertThat(rename.path("changes").get(0).path("after").asString())
-                .isEqualTo("Audited again");
-        assertThat(events.get(2).path("changes").findValuesAsString("field"))
-                .containsExactly("name", "builtIn", "permissions");
-        assertThat(events.get(2).path("changes").get(1).path("after").asBoolean()).isFalse();
+                .containsExactly("deleted", "changed", "changed", "created");
+        assertThat(events.findValuesAsString("actor"))
+                .containsExactly(adminId, adminId, adminId, auditedId);
+        final JsonNode approval = events.get(2);
+        assertThat(approval.path("entityVersion").asLong()).isEqualTo(1);
+        assertThat(approval.path("changes")).hasSize(1);
+        assertThat(approval.path("changes").get(0).path("field").asString()).isEqualTo("status");
+        assertThat(approval.path("changes").get(0).path("before").asString()).isEqualTo("pending");
+        assertThat(approval.path("changes").get(0).path("after").asString()).isEqualTo("active");
+        assertThat(events.get(3).path("changes").findValuesAsString("field"))
+                .contains("status", "claimRoles", "manualRoles");
 
         // In pages.
-        final JsonNode first = JSON.readTree(this.get(rolePath + "&limit=2", admin).body());
+        final JsonNode first = JSON.readTree(this.get(userPath + "&limit=2", admin).body());
         assertThat(first.path("items")).hasSize(2);
         final HttpResponse<String> secondPage =
-                this.get(rolePath + "&limit=2&after=" + first.path("next").asString(), admin);
+                this.get(userPath + "&limit=2&after=" + first.path("next").asString(), admin);
         final JsonNode second = JSON.readTree(secondPage.body());
-        assertThat(second.path("items").findValuesAsString("kind")).containsExactly("created");
+        assertThat(second.path("items").findValuesAsString("kind"))
+                .containsExactly("changed", "created");
         assertThat(second.path("next").isNull()).isTrue();
 
         // The tree change, and the filters by actor and time.
@@ -1762,29 +1589,6 @@ abstract class AbstractApiIT {
     }
 
     @Test
-    void rolesRoundTrip() {
-        final RoleKey key = new RoleKey("it-readers");
-        final Permissions viewPeople = new Permissions(Map.of(Feature.PEOPLE, Set.of(Access.VIEW)));
-        final Role stored =
-                unitOfWork.write(() -> roles.save(new Role(key, "Readers", false, viewPeople, 0)));
-        assertThat(stored.version()).isZero();
-        assertThat(unitOfWork.read(() -> roles.find(key))).contains(stored);
-
-        final Permissions viewAndEdit =
-                viewPeople.union(new Permissions(Map.of(Feature.PLACES, Set.of(Access.EDIT))));
-        final Role changed = new Role(key, "Editors", false, viewAndEdit, stored.version());
-        final Role updated = unitOfWork.write(() -> roles.save(changed));
-        assertThat(updated.version()).isEqualTo(1);
-        assertThat(unitOfWork.read(() -> roles.find(key))).contains(updated);
-        assertThatThrownBy(() -> unitOfWork.write(() -> roles.save(changed)))
-                .isInstanceOf(ConcurrentModificationException.class);
-
-        assertThat(unitOfWork.read(() -> roles.findAllByKeys(Set.of(key, new RoleKey("ghost")))))
-                .containsExactly(updated);
-        assertThat(unitOfWork.read(roles::findAll)).contains(updated);
-    }
-
-    @Test
     void usersRoundTrip() {
         final ExternalIdentity identity = new ExternalIdentity("mock", "it-ada");
         final UserId id =
@@ -1794,14 +1598,14 @@ abstract class AbstractApiIT {
 
         final User user = unitOfWork.read(() -> users.findById(id)).orElseThrow();
         assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(user.claimRoles()).containsExactly(new RoleKey("admin"));
+        assertThat(user.claimRoles()).containsExactly(Role.ADMIN);
         assertThat(user.email()).isEqualTo("ada@example.com");
         assertThat(user.lastSignIn()).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
         assertThat(user.version()).isZero();
 
         // Manual roles and the status survive the next sign-in; claim roles are recomputed.
         final User changed =
-                user.withManualRoles(Set.of(new RoleKey("editor"))).withStatus(UserStatus.DISABLED);
+                user.withManualRoles(Set.of(Role.EDITOR)).withStatus(UserStatus.DISABLED);
         assertThat(unitOfWork.write(() -> users.save(changed)).version()).isEqualTo(1);
         assertThat(signIn.signIn(new ExternalSignIn(identity, null, "Ada L.", Set.of())))
                 .isEqualTo(id);
@@ -1811,7 +1615,7 @@ abstract class AbstractApiIT {
         assertThat(reloaded.id()).isEqualTo(id);
         assertThat(reloaded.status()).isEqualTo(UserStatus.DISABLED);
         assertThat(reloaded.claimRoles()).isEmpty();
-        assertThat(reloaded.manualRoles()).containsExactly(new RoleKey("editor"));
+        assertThat(reloaded.manualRoles()).containsExactly(Role.EDITOR);
         assertThat(reloaded.email()).isNull();
         assertThat(reloaded.displayName()).isEqualTo("Ada L.");
         assertThatThrownBy(() -> unitOfWork.write(() -> users.save(changed)))

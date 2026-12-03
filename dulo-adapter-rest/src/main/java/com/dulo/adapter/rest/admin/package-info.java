@@ -1,4 +1,4 @@
-/** REST endpoints for administrators: users and roles. */
+/** REST endpoints for administrators: users. */
 @NullMarked
 package com.dulo.adapter.rest.admin;
 

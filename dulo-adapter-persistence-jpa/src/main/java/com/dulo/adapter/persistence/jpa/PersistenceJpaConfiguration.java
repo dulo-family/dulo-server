@@ -6,7 +6,6 @@ import com.dulo.adapter.persistence.jpa.family.FamilyPersistenceConfiguration;
 import com.dulo.adapter.persistence.jpa.identity.SigningKeyPersistenceConfiguration;
 import com.dulo.adapter.persistence.jpa.person.PersonPersistenceConfiguration;
 import com.dulo.adapter.persistence.jpa.place.PlacePersistenceConfiguration;
-import com.dulo.adapter.persistence.jpa.role.RolePersistenceConfiguration;
 import com.dulo.adapter.persistence.jpa.tree.TreePersistenceConfiguration;
 import com.dulo.adapter.persistence.jpa.user.UserPersistenceConfiguration;
 import com.dulo.core.shared.port.out.UnitOfWork;
@@ -28,7 +27,6 @@ import org.springframework.transaction.PlatformTransactionManager;
     FamilyPersistenceConfiguration.class,
     PersonPersistenceConfiguration.class,
     PlacePersistenceConfiguration.class,
-    RolePersistenceConfiguration.class,
     SigningKeyPersistenceConfiguration.class,
     TreePersistenceConfiguration.class,
     UserPersistenceConfiguration.class

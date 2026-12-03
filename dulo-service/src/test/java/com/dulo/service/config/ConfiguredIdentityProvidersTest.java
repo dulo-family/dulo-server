@@ -1,9 +1,8 @@
 package com.dulo.service.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.identity.IdentityProvider;
 import com.dulo.domain.identity.IdentityProviderType;
 import com.dulo.domain.identity.RegistrationMode;
@@ -42,11 +41,10 @@ class ConfiguredIdentityProvidersTest {
 
         final RoleMapping mapping = providers.roleMapping("pocketid").orElseThrow();
 
-        assertThat(mapping.mappedRoles(Set.of("family-admins")))
-                .containsExactly(new RoleKey("admin"));
+        assertThat(mapping.mappedRoles(Set.of("family-admins"))).containsExactly(Role.ADMIN);
         assertThat(mapping.mappedRoles(Set.of("family-admins", "family")))
-                .containsExactlyInAnyOrder(new RoleKey("admin"), new RoleKey("editor"));
-        assertThat(mapping.defaultRoleIfAny()).contains(new RoleKey("viewer"));
+                .containsExactlyInAnyOrder(Role.ADMIN, Role.EDITOR);
+        assertThat(mapping.defaultRoleIfAny()).contains(Role.VIEWER);
         assertThat(providers.roleMapping("google")).isEmpty();
     }
 
@@ -78,13 +76,5 @@ class ConfiguredIdentityProvidersTest {
         assertThat(providers(Map.of()).registrationMode()).isEqualTo(RegistrationMode.APPROVAL);
         assertThat(providers(Map.of("dulo.registration.mode", "auto")).registrationMode())
                 .isEqualTo(RegistrationMode.AUTO);
-    }
-
-    @Test
-    void rejectsInvalidRoleKeys() {
-        assertThatThrownBy(() -> providers(Map.of(POCKETID + "default-role", "Viewers")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("dulo.identity.providers.pocketid")
-                .hasMessageContaining("Viewers");
     }
 }

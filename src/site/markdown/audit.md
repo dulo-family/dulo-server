@@ -7,8 +7,8 @@ or changing how one is stored.
 ## What is recorded
 
 - **Family tree records:** people, families, events and places.
-- **Administrative records:** the tree settings, roles and users. This covers the initial setup,
-  role changes, user approvals and the roles that sign-ins assign.
+- **Administrative records:** the tree settings and users. This covers the initial setup, user
+  approvals, the roles administrators assign and the roles that sign-ins assign.
 
 Each change becomes one *change event*:
 
@@ -44,13 +44,13 @@ sequenceDiagram
     participant S as Use case (core)
     participant R as Repository
     participant E as ChangeEventRepository
-    C->>S: PATCH /api/v1/admin/roles/helpers (If-Match: "3")
+    C->>S: PATCH /api/v1/admin/users/{id} (If-Match: "3")
     S->>S: check access and version
     rect rgba(127, 127, 127, 0.1)
         note over S,E: one transaction
-        S->>R: save(role)
-        R-->>S: stored role, version 4
-        S->>E: append(changed: name "Helpers" → "Family helpers")
+        S->>R: save(user)
+        R-->>S: stored user, version 4
+        S->>E: append(changed: status "pending" → "active")
     end
     S-->>C: 200, ETag "4"
 </pre>
@@ -154,8 +154,8 @@ sequenceDiagram
 ## Who sees what
 
 The audit log, `GET /api/v1/audit`, needs view access to the `audit-log` feature. Changes to the
-tree settings, roles and users also need view access to `administration`: without it they are
-left out, and filtering by them is refused. The log is read newest first, in pages.
+tree settings and users also need view access to `administration`: without it they are left out,
+and filtering by them is refused. The log is read newest first, in pages.
 
 ## Rules for contributors
 

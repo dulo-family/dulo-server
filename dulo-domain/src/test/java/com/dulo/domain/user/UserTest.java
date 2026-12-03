@@ -3,7 +3,7 @@ package com.dulo.domain.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,12 +15,10 @@ class UserTest {
     private static final ExternalIdentity IDENTITY = new ExternalIdentity("pocketid", "abc-123");
     private static final Instant FIRST = Instant.parse("2026-11-13T10:00:00Z");
     private static final Instant LATER = Instant.parse("2026-11-14T10:00:00Z");
-    private static final RoleKey EDITOR = new RoleKey("editor");
-    private static final RoleKey VIEWER = new RoleKey("viewer");
 
     private static User pending() {
         return User.register(
-                IDENTITY, "ada@example.com", "Ada", UserStatus.PENDING, Set.of(VIEWER), FIRST);
+                IDENTITY, "ada@example.com", "Ada", UserStatus.PENDING, Set.of(Role.VIEWER), FIRST);
     }
 
     @Test
@@ -29,29 +27,29 @@ class UserTest {
 
         assertThat(user.version()).isZero();
         assertThat(user.root()).isFalse();
-        assertThat(user.claimRoles()).containsExactly(VIEWER);
+        assertThat(user.claimRoles()).containsExactly(Role.VIEWER);
         assertThat(user.manualRoles()).isEmpty();
         assertThat(user.lastSignIn()).isEqualTo(FIRST);
     }
 
     @Test
     void rolesAreClaimAndManualRoles() {
-        final User user = pending().withManualRoles(Set.of(EDITOR));
+        final User user = pending().withManualRoles(Set.of(Role.EDITOR));
 
-        assertThat(user.roles()).containsExactlyInAnyOrder(VIEWER, EDITOR);
+        assertThat(user.roles()).containsExactlyInAnyOrder(Role.VIEWER, Role.EDITOR);
     }
 
     @Test
     void signInReplacesProfileAndClaimRolesButKeepsTheRest() {
         final User user =
                 pending()
-                        .withManualRoles(Set.of(EDITOR))
+                        .withManualRoles(Set.of(Role.EDITOR))
                         .signedIn("ada@example.org", "Ada L.", Set.of(), LATER);
 
         assertThat(user.email()).isEqualTo("ada@example.org");
         assertThat(user.displayName()).isEqualTo("Ada L.");
         assertThat(user.claimRoles()).isEmpty();
-        assertThat(user.manualRoles()).containsExactly(EDITOR);
+        assertThat(user.manualRoles()).containsExactly(Role.EDITOR);
         assertThat(user.status()).isEqualTo(UserStatus.PENDING);
         assertThat(user.lastSignIn()).isEqualTo(LATER);
     }

@@ -1,28 +1,87 @@
 package com.dulo.domain.access;
 
-import java.util.Objects;
+import com.dulo.domain.feature.Feature;
+
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * A named set of permissions that users are given.
- *
- * @param builtIn true for the roles the initial setup creates; only the root user may change them
- * @param version optimistic-locking version, 0 for a role that has not been stored yet
+ * The built-in roles. They are access levels, from the fewest permissions to the most: each allows
+ * everything the one before it does. A user's level is the highest of their roles.
  */
-public record Role(
-        RoleKey key, String name, boolean builtIn, Permissions permissions, long version) {
+public enum Role {
+    VIEWER("Viewer", permissions(EnumSet.of(Access.VIEW), false)),
+    CONTRIBUTOR(
+            "Contributor", permissions(EnumSet.of(Access.VIEW, Access.CREATE, Access.EDIT), false)),
+    EDITOR("Editor", permissions(EnumSet.allOf(Access.class), true)),
+    ADMIN("Administrator", Permissions.all()),
+    ;
 
-    public static final int NAME_MAX_LENGTH = 100;
+    private final String displayName;
+    private final Permissions permissions;
 
-    public Role {
-        Objects.requireNonNull(key, "key");
-        name = Objects.requireNonNull(name, "name").strip();
-        if (name.isEmpty() || name.length() > NAME_MAX_LENGTH) {
-            throw new IllegalArgumentException(
-                    "Role name must be 1-%d characters".formatted(NAME_MAX_LENGTH));
+    Role(final String displayName, final Permissions permissions) {
+        this.displayName = displayName;
+        this.permissions = permissions;
+    }
+
+    /** The role with the given {@link #key()}, ignoring case. */
+    public static Optional<Role> fromKey(final String key) {
+        return Arrays.stream(values()).filter(r -> r.key().equalsIgnoreCase(key)).findFirst();
+    }
+
+    /** The highest of the roles, empty when there are none. */
+    public static Optional<Role> highest(final Collection<Role> roles) {
+        return roles.stream().max(Comparator.naturalOrder());
+    }
+
+    /**
+     * What a user with the roles may do: what the highest of them allows, nothing without roles.
+     */
+    public static Permissions permissionsOf(final Collection<Role> roles) {
+        return highest(roles).map(Role::permissions).orElse(Permissions.none());
+    }
+
+    /**
+     * Genealogy records get the given access; views over them only view access; the audit log view
+     * access when asked for.
+     */
+    private static Permissions permissions(final Set<Access> onRecords, final boolean auditLog) {
+        final Map<Feature, Set<Access>> grants = new EnumMap<>(Feature.class);
+        EnumSet.of(Feature.PEOPLE, Feature.FAMILIES, Feature.EVENTS, Feature.PLACES)
+                .forEach(f -> grants.put(f, onRecords));
+        EnumSet.of(Feature.TREE_VIEW, Feature.MAP_VIEW, Feature.TIMELINE)
+                .forEach(f -> grants.put(f, Set.of(Access.VIEW)));
+        if (auditLog) {
+            grants.put(Feature.AUDIT_LOG, Set.of(Access.VIEW));
         }
-        Objects.requireNonNull(permissions, "permissions");
-        if (version < 0) {
-            throw new IllegalArgumentException("version must not be negative");
-        }
+        return new Permissions(grants);
+    }
+
+    /** Stable external name, e.g. {@code editor}, used in the configuration and the API. */
+    public String key() {
+        return this.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** English name, e.g. {@code Administrator}. Clients translate the key instead. */
+    public String displayName() {
+        return this.displayName;
+    }
+
+    public Permissions permissions() {
+        return this.permissions;
+    }
+
+    /** The {@link #key()}, so the configuration schema lists the keys. */
+    @Override
+    public String toString() {
+        return this.key();
     }
 }
