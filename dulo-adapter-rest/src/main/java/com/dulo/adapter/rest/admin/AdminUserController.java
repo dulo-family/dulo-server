@@ -2,12 +2,12 @@ package com.dulo.adapter.rest.admin;
 
 import com.dulo.adapter.rest.caller.Callers;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
+import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.access.port.in.ManageUsersUseCase;
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserFilter;
 import com.dulo.domain.access.AccessLevel;
-import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserSort;
@@ -40,7 +40,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.util.Optional;
-import java.util.function.Function;
 
 @Tag(
         name = "Users",
@@ -74,25 +73,6 @@ class AdminUserController {
                 .body(AdminUserResponse.from(user));
     }
 
-    /** The value for a key; null for a missing or empty one, which doesn't filter. */
-    private static <T> @Nullable T parse(
-            final @Nullable String key,
-            final String name,
-            final Function<String, Optional<T>> fromKey) {
-        return Optional.ofNullable(key)
-                .filter(k -> !k.isEmpty())
-                .map(k -> known(k, name, fromKey))
-                .orElse(null);
-    }
-
-    /** The value for a key, which must be known. */
-    private static <T> T known(
-            final String key, final String name, final Function<String, Optional<T>> fromKey) {
-        return fromKey.apply(key)
-                .orElseThrow(
-                        () -> new IllegalArgumentException("Unknown %s '%s'".formatted(name, key)));
-    }
-
     @Operation(
             summary = "List the users",
             description =
@@ -115,10 +95,9 @@ class AdminUserController {
             final Principal principal,
             @Parameter(
                             description =
-                                    "Only users whose display name or email contains every word,"
-                                            + " ignoring case and accents, and matching across"
-                                            + " Cyrillic and Latin letters: `ivan` finds `Иван` and"
-                                            + " `Iván`.")
+                                    "Only users whose display name or email contains every word"
+                                            + " of this text."
+                                            + ListParameters.SEARCH_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable String q,
             @Parameter(
@@ -160,14 +139,11 @@ class AdminUserController {
                     @RequestParam(defaultValue = "first-sign-in")
                     final String sort,
             @Parameter(
-                            description = "`asc`: A to Z, oldest first; `desc`: the other way.",
+                            description = ListParameters.ORDER_DESCRIPTION,
                             schema = @Schema(allowableValues = {"asc", "desc"}))
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(
-                            description =
-                                    PageResponse.AFTER_DESCRIPTION
-                                            + " It must come from the same sort and order.")
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
@@ -176,17 +152,14 @@ class AdminUserController {
         final UserFilter filter =
                 new UserFilter(
                         q,
-                        parse(level, "level", AccessLevel::fromKey),
+                        ListParameters.filter(level, "level", AccessLevel::fromKey),
                         Optional.ofNullable(provider).filter(p -> !p.isEmpty()).orElse(null),
-                        parse(status, "status", UserStatus::fromKey));
+                        ListParameters.filter(status, "status", UserStatus::fromKey));
         return UserPageResponse.from(
                 this.users.users(
                         Callers.id(principal),
                         filter,
-                        known(sort, "sort", UserSort::fromKey),
-                        known(order, "order", SortOrder::fromKey),
-                        after,
-                        limit));
+                        ListParameters.page(UserSort.class, sort, order, after, limit)));
     }
 
     @Operation(summary = "Get a user")

@@ -14,4 +14,4 @@ record PersonNameRow(
         @Column(name = "prefix", length = 100) @Nullable String prefix,
         @Column(name = "suffix", length = 100) @Nullable String suffix,
         @Column(name = "nickname", length = 100) @Nullable String nickname,
-        @Column(name = "search_text", length = 520, nullable = false) String searchText) {}
+        @Column(name = "search_text", length = 1600, nullable = false) String searchText) {}

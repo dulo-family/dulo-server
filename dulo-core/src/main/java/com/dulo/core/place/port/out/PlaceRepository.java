@@ -1,10 +1,9 @@
 package com.dulo.core.place.port.out;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
-import com.dulo.domain.shared.PagePosition;
-
-import org.jspecify.annotations.Nullable;
+import com.dulo.domain.place.PlaceSort;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,13 +14,13 @@ public interface PlaceRepository {
     Optional<Place> find(PlaceId id);
 
     /**
-     * Places sorted by {@link Place#sortName()}, then by id.
+     * Places sorted by {@link Place#sortName()}, then by id, in the page's order, read with its
+     * {@link PageRequest#readLimit()}.
      *
-     * @param search only places whose sort name contains this lower-case text, or null for all
-     * @param after only places after this position, or null to start with the first
-     * @param limit the maximum number of places
+     * @param terms folded words that must each be in the place's {@link Place#searchKey()}; none
+     *     for all
      */
-    List<Place> find(@Nullable String search, @Nullable PagePosition after, int limit);
+    List<Place> find(List<String> terms, PageRequest<PlaceSort> page);
 
     /** The places that lie directly in the place, sorted like {@link #find}. */
     List<Place> findEnclosedBy(PlaceId id);

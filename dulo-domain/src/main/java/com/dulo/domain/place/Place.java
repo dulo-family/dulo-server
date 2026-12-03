@@ -1,10 +1,10 @@
 package com.dulo.domain.place;
 
+import com.dulo.domain.shared.SearchText;
 import com.dulo.domain.shared.Texts;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -45,9 +45,14 @@ public record Place(
         return new Place(PlaceId.newId(), name, type, coordinates, enclosedBy, 0);
     }
 
-    /** The text places are sorted and searched by: the name in lower case. */
+    /** The text places are sorted by: the name made {@link SearchText#sortable sortable}. */
     public String sortName() {
-        return name.toLowerCase(Locale.ROOT);
+        return SearchText.sortable(name);
+    }
+
+    /** The name {@link SearchText#key folded} for searching. */
+    public String searchKey() {
+        return SearchText.key(name);
     }
 
     /** The place, lying in another one. */

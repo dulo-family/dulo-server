@@ -139,9 +139,20 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   the record, call `recorder.changeSet(caller)` and report the stored record with `created`,
   `changed` or `deleted`. A new record type needs a `RecordFields` codec. The
   [Audit history](src/site/markdown/audit.md) page explains the design and its rules.
-- Lists that can grow return one page at a time: `?limit=&after=`, answered with `{items, next}`
-  (`CursorPage` in the core, `PageResponse` in the REST adapter). `next` is an opaque cursor,
-  null on the last page.
+- Every list of objects is paged, filtered and sorted on the server, never in the browser:
+  - one page at a time: `?limit=&after=`, answered with `{items, next}` (`CursorPage` in the
+    core, `PageResponse` in the REST adapter). `next` is an opaque cursor, null on the last page,
+    and only reads on in the sort and order it was made for;
+  - `sort` names a `ListSort` (an enum of the list's sort keys; one value if the list has a
+    single order), and `order` is `asc` or `desc`. Lists are `asc` by default; lists of changes
+    (the audit log and the histories) are newest first. Ties are broken by id, in the same
+    order;
+  - filters are optional query parameters, and an empty one doesn't filter. A text search is
+    `q`: every word must be found, folded with the domain's `SearchText` and matched against a
+    stored search key;
+  - use cases take a `PageRequest` (sort, order, position, limit) and answer with
+    `PageRequest.page`; the persistence adapter reads it with `Keyset.page(...).list(...)`, and
+    the controller builds it with `ListParameters`.
 - Add an integration test to `AbstractApiIT`, which runs on all four databases.
 
 ## Changing the database
@@ -155,10 +166,10 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   adds a nullable column in place), and the Liquibase change in one with `dbms: "!sqlite"`, as
   `0007-first-sign-in.yaml` does.
 - Values that SQL can't compute the same way on every database are filled in by a Liquibase
-  `customChange` in Java, such as `UserKeysBackfill` in `0008-user-sort-and-search.yaml`, which
-  computes the users' sort names (`User.sortName`) and search keys (the domain's `SearchText`).
-  When those rules change, add a changeset that runs `UserKeysBackfill` again, or the stored values
-  stop matching what the server writes for new users.
+  `customChange` in Java: a subclass of `JdbcBackfill`, such as `UserKeysBackfill` (0008) or
+  `PersonKeysBackfill` and `PlaceKeysBackfill` (0009), which store sort names and folded search
+  keys made with the domain's `SearchText`. When those rules change, add a changeset that runs the
+  backfills again, or the stored values stop matching what the server writes for new records.
 - `AbstractUpgradeIT` (in the same module) tests the upgrade users run when they update the server,
   on all four databases. It migrates an empty database to the changelog of the last release that
   changed the database (`src/test/resources/db/upgrade/released.yaml`), fills every table with

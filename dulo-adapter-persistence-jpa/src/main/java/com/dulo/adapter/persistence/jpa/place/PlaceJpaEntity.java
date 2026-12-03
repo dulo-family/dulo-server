@@ -29,6 +29,10 @@ class PlaceJpaEntity {
     @Column(name = "sort_name", nullable = false, length = 200)
     private @Nullable String sortName;
 
+    /** The name folded for searching; written with every save. */
+    @Column(name = "search_key", length = 600)
+    private @Nullable String searchKey;
+
     @Column(nullable = false, length = 20)
     private @Nullable String type;
 
@@ -61,6 +65,10 @@ class PlaceJpaEntity {
 
     void setSortName(final String sortName) {
         this.sortName = sortName;
+    }
+
+    void setSearchKey(final String searchKey) {
+        this.searchKey = searchKey;
     }
 
     String getType() {

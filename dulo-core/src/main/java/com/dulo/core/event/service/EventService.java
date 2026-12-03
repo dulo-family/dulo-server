@@ -1,22 +1,25 @@
 package com.dulo.core.event.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.recording.Replay;
+import com.dulo.core.audit.service.Histories;
 import com.dulo.core.event.port.in.ManageEventsUseCase;
 import com.dulo.core.event.port.out.EventRepository;
 import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
 import com.dulo.core.shared.port.in.VersionRequiredException;
 import com.dulo.core.shared.port.out.UnitOfWork;
-import com.dulo.core.shared.service.Cursors;
 import com.dulo.core.shared.service.References;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.Link;
 import com.dulo.domain.event.Event;
@@ -28,6 +31,7 @@ import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
+import com.dulo.domain.shared.Cursors;
 import com.dulo.domain.shared.NotFoundException;
 import com.dulo.domain.shared.PagePosition;
 import com.dulo.domain.user.UserId;
@@ -246,14 +250,14 @@ public class EventService implements ManageEventsUseCase {
     }
 
     @Override
-    public List<ChangeEvent> eventHistory(final UserId caller, final EventId id) {
+    public CursorPage<ChangeEvent> eventHistory(
+            final UserId caller,
+            final EventId id,
+            final HistoryFilter filter,
+            final PageRequest<ChangeSort> page) {
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.EVENTS, Access.VIEW);
-            final List<ChangeEvent> history = this.changes.history(EntityType.EVENT, id.toString());
-            if (history.isEmpty()) {
-                throw new NotFoundException("Event", id);
-            }
-            return history;
+            return Histories.page(this.changes, EntityType.EVENT, id, "Event", filter, page);
         });
     }
 

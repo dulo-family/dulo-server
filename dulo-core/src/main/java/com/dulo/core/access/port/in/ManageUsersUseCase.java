@@ -1,9 +1,9 @@
 package com.dulo.core.access.port.in;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.access.AccessLevel;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.shared.CursorPage;
-import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserSort;
@@ -26,21 +26,11 @@ public interface ManageUsersUseCase {
     /**
      * One page of the matching users, with how many match per status.
      *
-     * @param sort what to sort by; users with the same value are sorted by id, in the same order
-     * @param after the cursor of the previous page, which must come from a list with the same sort
-     *     and order, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor or limit, or a search longer than
-     *     {@link com.dulo.core.shared.service.Searches#MAX_LENGTH}
+     * @throws IllegalArgumentException for a search longer than {@link
+     *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view users
      */
-    UserList users(
-            UserId caller,
-            UserFilter filter,
-            UserSort sort,
-            SortOrder order,
-            @Nullable String after,
-            int limit);
+    UserList users(UserId caller, UserFilter filter, PageRequest<UserSort> page);
 
     /**
      * @throws com.dulo.domain.shared.NotFoundException if the user doesn't exist

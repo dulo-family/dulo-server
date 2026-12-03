@@ -1,10 +1,7 @@
-package com.dulo.core.shared.service;
+package com.dulo.domain.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import com.dulo.domain.shared.CursorPage;
-import com.dulo.domain.shared.PagePosition;
 
 import org.junit.jupiter.api.Test;
 
@@ -88,15 +85,6 @@ class CursorsTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid cursor");
         assertThatThrownBy(() -> Cursors.decodePosition(next))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void searchesAreStrippedLowerCaseAndShort() {
-        assertThat(Searches.normalize("  MÜller ")).isEqualTo("müller");
-        assertThat(Searches.normalize(" ")).isNull();
-        assertThat(Searches.normalize(null)).isNull();
-        assertThatThrownBy(() -> Searches.normalize("x".repeat(Searches.MAX_LENGTH + 1)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -1,0 +1,49 @@
+# People's and places' names, folded for searching and sorting the way the users' are (0008):
+# searches ignore case and accents and match across Cyrillic and Latin letters, and sort names drop
+# the accents of Latin letters. PersonKeysBackfill and PlaceKeysBackfill compute the values of the
+# existing rows, because SQL can't do it the same way on every database. When those rules change, a
+# new changeset runs them again.
+databaseChangeLog:
+  - changeSet:
+      id: 0009-place-search-key-column
+      author: dulo
+      dbms: "!sqlite"
+      changes:
+        - addColumn:
+            tableName: place
+            columns:
+              - column:
+                  name: search_key
+                  type: varchar(600)
+  # On SQLite, Liquibase's addColumn rebuilds the table by dropping it, which the foreign keys from
+  # event and from enclosed places don't allow (see 0007). SQLite adds a nullable column in place.
+  - changeSet:
+      id: 0009-place-search-key-column-sqlite
+      author: dulo
+      dbms: sqlite
+      changes:
+        - sql:
+            sql: ALTER TABLE place ADD COLUMN search_key VARCHAR(600)
+  # Folded names are up to three times as long as the name's five parts. SQLite doesn't check
+  # lengths. MySQL and MariaDB drop NOT NULL when a type changes, so it is added back.
+  - changeSet:
+      id: 0009-person-name-search-text-length
+      author: dulo
+      dbms: "!sqlite"
+      changes:
+        - modifyDataType:
+            tableName: person_name
+            columnName: search_text
+            newDataType: varchar(1600)
+        - addNotNullConstraint:
+            tableName: person_name
+            columnName: search_text
+            columnDataType: varchar(1600)
+  - changeSet:
+      id: 0009-folded-names
+      author: dulo
+      changes:
+        - customChange:
+            class: com.dulo.adapter.persistence.jpa.person.PersonKeysBackfill
+        - customChange:
+            class: com.dulo.adapter.persistence.jpa.place.PlaceKeysBackfill

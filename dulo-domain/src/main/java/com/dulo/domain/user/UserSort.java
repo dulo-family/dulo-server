@@ -1,11 +1,12 @@
 package com.dulo.domain.user;
 
-import java.util.Arrays;
-import java.util.Locale;
+import com.dulo.domain.shared.Keys;
+import com.dulo.domain.shared.ListSort;
+
 import java.util.Optional;
 
 /** What a list of users is sorted by. Users with the same value are sorted by id. */
-public enum UserSort {
+public enum UserSort implements ListSort {
     /** When the user first signed in: the order of their ids, which are UUIDv7. */
     FIRST_SIGN_IN,
     /** The {@link User#sortName() sort name}. */
@@ -16,12 +17,13 @@ public enum UserSort {
 
     /** The sort with the given {@link #key()}, ignoring case. */
     public static Optional<UserSort> fromKey(final String key) {
-        return Arrays.stream(values()).filter(s -> s.key().equalsIgnoreCase(key)).findFirst();
+        return Keys.fromKey(UserSort.class, key);
     }
 
     /** Stable external name, e.g. {@code last-sign-in}, used in the API. */
+    @Override
     public String key() {
-        return this.name().toLowerCase(Locale.ROOT).replace('_', '-');
+        return Keys.key(this);
     }
 
     /** The user's value this sort compares, as text: what a cursor holds. */

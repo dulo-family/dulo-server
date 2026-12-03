@@ -1,11 +1,11 @@
 package com.dulo.domain.person;
 
+import com.dulo.domain.shared.SearchText;
 import com.dulo.domain.shared.Texts;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -42,17 +42,24 @@ public record Person(
     }
 
     /**
-     * The text people are sorted by: the primary name in lower case, as "given, surname" or
-     * "surname, given". People without a name sort first, then those without the first part.
+     * The text people are sorted by: the primary name as "given, surname" or "surname, given", made
+     * {@link SearchText#sortable sortable}. People without a name sort first, then those without
+     * the first part.
+     *
+     * @param primary the person's first name, or null for a person without names
      */
-    public String sortName(final PersonSort sort) {
-        if (names.isEmpty()) {
+    public static String sortName(final PersonSort sort, final @Nullable PersonName primary) {
+        if (primary == null) {
             return "";
         }
-        final PersonName primary = names.getFirst();
         final String given = Objects.requireNonNullElse(primary.given(), "");
         final String surname = Objects.requireNonNullElse(primary.surname(), "");
-        return (sort == PersonSort.GIVEN ? given + ", " + surname : surname + ", " + given)
-                .toLowerCase(Locale.ROOT);
+        return SearchText.sortable(
+                sort == PersonSort.GIVEN ? given + ", " + surname : surname + ", " + given);
+    }
+
+    /** See {@link #sortName(PersonSort, PersonName)}. */
+    public String sortName(final PersonSort sort) {
+        return sortName(sort, names.isEmpty() ? null : names.getFirst());
     }
 }

@@ -1,7 +1,10 @@
 package com.dulo.core.event.port.in;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.date.GenealogicalDate;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
@@ -90,11 +93,12 @@ public interface ManageEventsUseCase {
             boolean confirmed);
 
     /**
-     * Every change to the event, oldest first, also after it was deleted. Needs view access.
+     * One page of the changes to the event, also after it was deleted. Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the event never existed
      */
-    List<ChangeEvent> eventHistory(UserId caller, EventId id);
+    CursorPage<ChangeEvent> eventHistory(
+            UserId caller, EventId id, HistoryFilter filter, PageRequest<ChangeSort> page);
 
     /**
      * Which events to list. Null values don't filter.

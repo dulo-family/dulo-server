@@ -3,11 +3,13 @@ package com.dulo.core.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventFilter;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
 import com.dulo.core.testing.Genealogy;
+import com.dulo.core.testing.Requests;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
@@ -74,7 +76,16 @@ class EventServiceTest {
         final Event birth = this.service.createEvent(this.editor, this.birth(about1890));
 
         assertThat(this.service.event(this.editor, birth.id())).isEqualTo(birth);
-        assertThat(this.service.eventHistory(this.editor, birth.id()).getFirst().changes())
+        assertThat(
+                        this.service
+                                .eventHistory(
+                                        this.editor,
+                                        birth.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items()
+                                .getFirst()
+                                .changes())
                 .contains(
                         new FieldChange(
                                 "date",
@@ -100,7 +111,14 @@ class EventServiceTest {
                         this.birth(GenealogicalDate.exact(new PartialDate(1890, 5, 17))));
         this.service.deleteEvent(this.editor, birth.id(), changed.version());
 
-        assertThat(this.service.eventHistory(this.editor, birth.id()))
+        assertThat(
+                        this.service
+                                .eventHistory(
+                                        this.editor,
+                                        birth.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.CHANGED, ChangeKind.DELETED);
         assertThatThrownBy(() -> this.service.event(this.editor, birth.id()))
@@ -207,7 +225,14 @@ class EventServiceTest {
                 .isInstanceOf(ConcurrentModificationException.class);
         assertThatThrownBy(() -> this.service.deleteEvent(this.editor, birth.id(), 3))
                 .isInstanceOf(ConcurrentModificationException.class);
-        assertThatThrownBy(() -> this.service.eventHistory(this.editor, EventId.newId()))
+        assertThatThrownBy(() ->
+                        this.service
+                                .eventHistory(
+                                        this.editor,
+                                        EventId.newId(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .isInstanceOf(NotFoundException.class);
     }
 }

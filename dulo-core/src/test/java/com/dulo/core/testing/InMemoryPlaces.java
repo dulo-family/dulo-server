@@ -1,12 +1,12 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.PagePosition;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -28,14 +28,14 @@ public final class InMemoryPlaces implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(
-            final @Nullable String search, final @Nullable PagePosition after, final int limit) {
-        return this.places.values().stream()
-                .filter(p -> search == null || p.sortName().contains(search))
-                .filter(p -> after == null || Pages.isAfter(p.sortName(), p.id().value(), after))
-                .sorted(ORDER)
-                .limit(limit)
-                .toList();
+    public List<Place> find(final List<String> terms, final PageRequest<PlaceSort> page) {
+        return Pages.read(
+                this.places.values().stream()
+                        .filter(p -> terms.stream().allMatch(p.searchKey()::contains))
+                        .toList(),
+                p -> new PagePosition(p.sortName(), p.id().value()),
+                Comparator.naturalOrder(),
+                page);
     }
 
     @Override

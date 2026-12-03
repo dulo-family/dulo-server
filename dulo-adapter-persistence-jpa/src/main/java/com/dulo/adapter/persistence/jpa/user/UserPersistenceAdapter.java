@@ -2,11 +2,10 @@ package com.dulo.adapter.persistence.jpa.user;
 
 import com.dulo.adapter.persistence.jpa.shared.Keyset;
 import com.dulo.core.access.port.out.UserRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.access.AccessLevel;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
-import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
@@ -17,10 +16,7 @@ import com.dulo.domain.user.UserStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 
-import org.jspecify.annotations.Nullable;
-
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -140,36 +136,16 @@ public class UserPersistenceAdapter implements UserRepository {
 
     /** The value of the sort column for a sort key of the sort. */
     private static Object sortValue(final UserSort sort, final String key) {
-        if (sort != UserSort.LAST_SIGN_IN) {
-            return key;
-        }
-        try {
-            return Instant.parse(key);
-        } catch (final DateTimeParseException e) {
-            throw new IllegalArgumentException(
-                    "Invalid cursor; start again from the first page", e);
-        }
+        return sort == UserSort.LAST_SIGN_IN ? Instant.parse(key) : key;
     }
 
     @Override
-    public List<User> find(
-            final UserQuery query,
-            final UserSort sort,
-            final SortOrder order,
-            final @Nullable PagePosition after,
-            final int limit) {
-        final String sortColumn = sortColumn(sort);
-        final Keyset keyset =
-                conditions(query)
-                        .after(after, sortColumn, key -> sortValue(sort, key), "u.id", order);
-        final TypedQuery<UserJpaEntity> jpql =
-                this.entityManager.createQuery(
-                        "select u from UserJpaEntity u"
-                                + keyset.whereClause()
-                                + Keyset.orderBy(sortColumn, "u.id", order),
-                        UserJpaEntity.class);
-        keyset.parameters().forEach(jpql::setParameter);
-        return jpql.setMaxResults(limit).getResultList().stream()
+    public List<User> find(final UserQuery query, final PageRequest<UserSort> page) {
+        final UserSort sort = page.sort();
+        return conditions(query)
+                .page(page, sortColumn(sort), key -> sortValue(sort, key), "u.id")
+                .list(this.entityManager, "select u from UserJpaEntity u", UserJpaEntity.class)
+                .stream()
                 .map(UserPersistenceAdapter::toDomain)
                 .toList();
     }

@@ -1,14 +1,18 @@
 package com.dulo.adapter.rest.place;
 
 import com.dulo.adapter.rest.audit.ChangeEventResponse;
+import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
+import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.place.port.in.ManagePlacesUseCase;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.security.Principal;
-import java.util.List;
+import java.time.Instant;
 
 @Tag(
         name = "Places",
@@ -51,7 +55,8 @@ import java.util.List;
 @ApiResponse(
         responseCode = "400",
         description =
-                "An invalid id, body, cursor or limit. The problem type is"
+                "An invalid id, body, order, search, cursor or limit, or a cursor from"
+                        + " another order. The problem type is"
                         + " `urn:dulo:problem:validation`.",
         content =
                 @Content(
@@ -83,21 +88,37 @@ class PlacesController {
                 .body(PlaceResponse.from(place));
     }
 
-    @Operation(summary = "List places", description = "Sorted by name, in pages.")
+    @Operation(
+            summary = "List places",
+            description =
+                    "Sorted by name, in pages. Accents don't count, and Cyrillic names come after"
+                            + " Latin ones.")
     @ApiResponse(responseCode = "200", description = "One page of places")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageResponse<PlaceResponse> places(
             final Principal principal,
-            @Parameter(description = "Only places whose name contains this text, ignoring case.")
+            @Parameter(
+                            description =
+                                    "Only places whose name contains every word of this text."
+                                            + ListParameters.SEARCH_DESCRIPTION)
                     @RequestParam(name = "q", required = false)
                     final @Nullable String search,
-            @Parameter(description = PageResponse.AFTER_DESCRIPTION) @RequestParam(required = false)
+            @Parameter(
+                            description = ListParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = "asc")
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
                     final int limit) {
         return PageResponse.from(
-                this.places.places(Callers.id(principal), search, after, limit),
+                this.places.places(
+                        Callers.id(principal),
+                        search,
+                        ListParameters.page(PlaceSort.NAME, order, after, limit)),
                 PlaceResponse::from);
     }
 
@@ -356,8 +377,17 @@ class PlacesController {
 
     @Operation(
             summary = "Get a place's history",
-            description = "Every change to the place, oldest first, also after it was deleted.")
-    @ApiResponse(responseCode = "200", description = "The changes")
+            description =
+                    "Every change to the place, also after it was deleted. In pages, newest first"
+                            + " unless `order=asc`.")
+    @ApiResponse(responseCode = "200", description = "One page of changes")
+    @ApiResponse(
+            responseCode = "400",
+            description = HistoryParameters.BAD_REQUEST_DESCRIPTION,
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(
             responseCode = "404",
             description =
@@ -367,10 +397,35 @@ class PlacesController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}/history", produces = MediaType.APPLICATION_JSON_VALUE)
-    List<ChangeEventResponse> placeHistory(
-            final Principal principal, @PathVariable final String id) {
-        return this.places.placeHistory(Callers.id(principal), PlaceId.parse(id)).stream()
-                .map(ChangeEventResponse::from)
-                .toList();
+    PageResponse<ChangeEventResponse> placeHistory(
+            final Principal principal,
+            @PathVariable final String id,
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable String actor,
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable Instant from,
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable Instant to,
+            @Parameter(
+                            description = HistoryParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable String after,
+            @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
+                    @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
+                    final int limit) {
+        return PageResponse.from(
+                this.places.placeHistory(
+                        Callers.id(principal),
+                        PlaceId.parse(id),
+                        HistoryParameters.filter(actor, from, to),
+                        ListParameters.page(ChangeSort.TIME, order, after, limit)),
+                ChangeEventResponse::from);
     }
 }

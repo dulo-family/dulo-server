@@ -1,7 +1,10 @@
 package com.dulo.core.family.port.in;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.family.Child;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
@@ -93,11 +96,12 @@ public interface ManageFamiliesUseCase {
             boolean confirmed);
 
     /**
-     * Every change to the family, oldest first, also after it was deleted. Needs view access.
+     * One page of the changes to the family, also after it was deleted. Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the family never existed
      */
-    List<ChangeEvent> familyHistory(UserId caller, FamilyId id);
+    CursorPage<ChangeEvent> familyHistory(
+            UserId caller, FamilyId id, HistoryFilter filter, PageRequest<ChangeSort> page);
 
     /** Everything about a family that users set. */
     record FamilyContent(

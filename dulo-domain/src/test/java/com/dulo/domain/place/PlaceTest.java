@@ -10,11 +10,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 class PlaceTest {
 
     @Test
-    void stripsTheNameAndSortsByItInLowerCase() {
+    void stripsTheNameAndSortsAndSearchesByIt() {
         final Place place = Place.create("  Ünterstadt ", PlaceType.TOWN, null, null);
 
         assertThat(place.name()).isEqualTo("Ünterstadt");
-        assertThat(place.sortName()).isEqualTo("ünterstadt");
+        assertThat(place.sortName()).isEqualTo("unterstadt");
+        assertThat(Place.create("Пловдив", PlaceType.CITY, null, null).searchKey())
+                .isEqualTo("plovdiv");
         assertThat(place.version()).isZero();
     }
 

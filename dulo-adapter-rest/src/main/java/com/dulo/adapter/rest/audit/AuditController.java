@@ -5,7 +5,10 @@ import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
+import com.dulo.core.shared.port.in.PageRequest;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -98,13 +101,13 @@ class AuditController {
                                             + " `entityType`: role keys are ids too.")
                     @RequestParam(required = false)
                     final @Nullable String entityId,
-            @Parameter(description = "Only changes by the user with this id.")
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable String actor,
-            @Parameter(description = "Only changes at or after this time (ISO 8601).")
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable Instant from,
-            @Parameter(description = "Only changes before this time (ISO 8601).")
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable Instant to,
             @Parameter(description = PageResponse.AFTER_DESCRIPTION) @RequestParam(required = false)
@@ -120,7 +123,10 @@ class AuditController {
                         from,
                         to);
         return PageResponse.from(
-                this.auditLog.changes(Callers.id(principal), filter, after, limit),
+                this.auditLog.changes(
+                        Callers.id(principal),
+                        filter,
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, after, limit)),
                 ChangeEventResponse::from);
     }
 }

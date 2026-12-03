@@ -3,11 +3,13 @@ package com.dulo.core.family.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase.FamilyContent;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.testing.Genealogy;
+import com.dulo.core.testing.Requests;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
@@ -77,7 +79,16 @@ class FamilyServiceTest {
                                 RelationshipType.PARTNERS,
                                 List.of(new Child(this.child, ChildRelation.ADOPTED))));
         assertThat(changed.version()).isEqualTo(1);
-        assertThat(this.service.familyHistory(this.editor, family.id()).getLast().changes())
+        assertThat(
+                        this.service
+                                .familyHistory(
+                                        this.editor,
+                                        family.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items()
+                                .getLast()
+                                .changes())
                 .containsExactly(
                         new FieldChange(
                                 "partners",
@@ -152,7 +163,14 @@ class FamilyServiceTest {
         assertThat(this.tree.events().find(wedding.id()).orElseThrow().family()).isNull();
         // The people stay.
         assertThat(this.tree.people().find(this.mother)).isPresent();
-        assertThat(this.service.familyHistory(this.editor, family.id()))
+        assertThat(
+                        this.service
+                                .familyHistory(
+                                        this.editor,
+                                        family.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.DELETED);
         assertThatThrownBy(() -> this.service.family(this.editor, family.id()))
@@ -174,7 +192,14 @@ class FamilyServiceTest {
                 .isInstanceOf(ConcurrentModificationException.class);
         assertThatThrownBy(() -> this.service.family(this.editor, FamilyId.newId()))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> this.service.familyHistory(this.editor, FamilyId.newId()))
+        assertThatThrownBy(() ->
+                        this.service
+                                .familyHistory(
+                                        this.editor,
+                                        FamilyId.newId(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .isInstanceOf(NotFoundException.class);
     }
 }

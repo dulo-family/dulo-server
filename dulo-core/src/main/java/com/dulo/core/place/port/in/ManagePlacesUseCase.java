@@ -1,17 +1,19 @@
 package com.dulo.core.place.port.in;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * Lists, reads and changes places. Needs the {@code places} feature, with the access each method
@@ -22,14 +24,13 @@ public interface ManagePlacesUseCase {
     /**
      * One page of places, sorted by name. Needs view access.
      *
-     * @param search only places whose name contains this text, ignoring case; null for all
-     * @param after the cursor of the previous page, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor, limit or search
+     * @param search words that the name must all contain, ignoring case and accents, and matching
+     *     across Cyrillic and Latin letters; null for all
+     * @throws IllegalArgumentException for a search longer than {@link
+     *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view places
      */
-    CursorPage<Place> places(
-            UserId caller, @Nullable String search, @Nullable String after, int limit);
+    CursorPage<Place> places(UserId caller, @Nullable String search, PageRequest<PlaceSort> page);
 
     /**
      * Needs view access.
@@ -93,11 +94,12 @@ public interface ManagePlacesUseCase {
             boolean confirmed);
 
     /**
-     * Every change to the place, oldest first, also after it was deleted. Needs view access.
+     * One page of the changes to the place, also after it was deleted. Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the place never existed
      */
-    List<ChangeEvent> placeHistory(UserId caller, PlaceId id);
+    CursorPage<ChangeEvent> placeHistory(
+            UserId caller, PlaceId id, HistoryFilter filter, PageRequest<ChangeSort> page);
 
     /**
      * Everything about a place that its users set.
