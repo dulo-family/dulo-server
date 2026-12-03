@@ -9,7 +9,7 @@ import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.FieldChange;
@@ -41,7 +41,7 @@ class EventServiceTest {
 
     private final Genealogy tree = new Genealogy();
     private final EventService service = this.tree.eventService();
-    private final UserId editor = this.tree.user(DefaultRoles.EDITOR);
+    private final UserId editor = this.tree.user(Role.EDITOR);
     private final PersonId anna =
             this.tree
                     .personService()
@@ -198,7 +198,7 @@ class EventServiceTest {
     @Test
     void checksVersionsAccessAndExistence() {
         final Event birth = this.service.createEvent(this.editor, this.birth(null));
-        final UserId contributor = this.tree.user(DefaultRoles.CONTRIBUTOR);
+        final UserId contributor = this.tree.user(Role.CONTRIBUTOR);
 
         assertThatThrownBy(() -> this.service.deleteEvent(contributor, birth.id(), 0))
                 .isInstanceOf(AccessDeniedException.class);

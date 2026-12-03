@@ -148,15 +148,14 @@ class SetupController {
     @Operation(
             summary = "Complete the setup",
             description =
-                    "Creates the tree and the roles, and makes the signed-in caller the root user,"
-                            + " who may do everything. Works once.")
+                    "Creates the tree and makes the signed-in caller the root user, who may do"
+                            + " everything. Works once.")
     @SecurityRequirement(name = SecuritySchemes.OAUTH2)
     @ApiResponse(responseCode = "201", description = "The new tree. Its address is in Location.")
     @ApiResponse(
             responseCode = "400",
             description =
-                    "Invalid request, e.g. an unknown feature or a role a provider maps to but the"
-                            + " request doesn't define. The problem type is"
+                    "Invalid request, e.g. an unknown feature. The problem type is"
                             + " `urn:dulo:problem:validation`.",
             content =
                     @Content(

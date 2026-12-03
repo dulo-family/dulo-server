@@ -13,7 +13,4 @@ interface UserJpaRepository extends JpaRepository<UserJpaEntity, String> {
     boolean existsByRootTrue();
 
     List<UserJpaEntity> findAllByOrderByIdAsc();
-
-    /** Distinct, since a user can have a role both from claims and by hand. */
-    List<UserJpaEntity> findDistinctByRolesRoleKeyOrderByIdAsc(String roleKey);
 }

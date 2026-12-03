@@ -1,7 +1,6 @@
 package com.dulo.service.config;
 
 import com.dulo.core.identity.port.out.IdentityProvidersPort;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.identity.IdentityProvider;
 import com.dulo.domain.identity.IdentityProviderType;
 import com.dulo.domain.identity.RegistrationMode;
@@ -14,8 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The identity providers of {@code dulo.identity.providers}, as the core sees them. Role keys are
- * checked when the server starts.
+ * The identity providers of {@code dulo.identity.providers}, as the core sees them. The roles are
+ * checked when the configuration is bound, so a key other than a built-in role's stops the server.
  */
 class ConfiguredIdentityProviders implements IdentityProvidersPort {
 
@@ -28,7 +27,10 @@ class ConfiguredIdentityProviders implements IdentityProvidersPort {
         properties
                 .identity()
                 .providers()
-                .forEach((id, provider) -> mappings.put(id, roleMapping(id, provider)));
+                .forEach((id, provider) ->
+                        mappings.put(
+                                id,
+                                new RoleMapping(provider.roleMappings(), provider.defaultRole())));
         this.roleMappings = Map.copyOf(mappings);
         this.providers =
                 properties.identity().providers().entrySet().stream()
@@ -52,23 +54,6 @@ class ConfiguredIdentityProviders implements IdentityProvidersPort {
             case GOOGLE -> IdentityProviderType.GOOGLE;
             case MICROSOFT -> IdentityProviderType.MICROSOFT;
         };
-    }
-
-    private static RoleMapping roleMapping(
-            final String providerId, final DuloProperties.Provider provider) {
-        try {
-            final Map<String, RoleKey> byClaimValue = new HashMap<>();
-            provider.roleMappings()
-                    .forEach((claimValue, role) -> byClaimValue.put(claimValue, new RoleKey(role)));
-            final String defaultRole = provider.defaultRole();
-            return new RoleMapping(
-                    byClaimValue, defaultRole == null ? null : new RoleKey(defaultRole));
-        } catch (final IllegalArgumentException e) {
-            throw new IllegalArgumentException(
-                    "Invalid role in dulo.identity.providers.%s: %s"
-                            .formatted(providerId, e.getMessage()),
-                    e);
-        }
     }
 
     @Override

@@ -7,7 +7,7 @@ import com.dulo.core.identity.port.in.ExternalSignIn;
 import com.dulo.core.identity.port.in.SignInUseCase;
 import com.dulo.core.identity.port.out.IdentityProvidersPort;
 import com.dulo.core.shared.port.out.UnitOfWork;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.identity.RegistrationMode;
 import com.dulo.domain.identity.RoleMapping;
 import com.dulo.domain.user.User;
@@ -49,8 +49,8 @@ public class SignInService implements SignInUseCase {
                         .orElseThrow(() ->
                                 new IllegalArgumentException(
                                         "Unknown identity provider '%s'".formatted(providerId)));
-        final Set<RoleKey> mapped = mapping.mappedRoles(signIn.roleClaimValues());
-        final Set<RoleKey> claimRoles =
+        final Set<Role> mapped = mapping.mappedRoles(signIn.roleClaimValues());
+        final Set<Role> claimRoles =
                 mapped.isEmpty()
                         ? mapping.defaultRoleIfAny().map(Set::of).orElse(Set.of())
                         : mapped;
@@ -96,7 +96,7 @@ public class SignInService implements SignInUseCase {
         });
     }
 
-    private UserStatus initialStatus(final Set<RoleKey> mappedRoles) {
+    private UserStatus initialStatus(final Set<Role> mappedRoles) {
         return this.providers.registrationMode() == RegistrationMode.AUTO || !mappedRoles.isEmpty()
                 ? UserStatus.ACTIVE
                 : UserStatus.PENDING;

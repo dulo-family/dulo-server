@@ -1,10 +1,8 @@
 package com.dulo.service.wiring;
 
-import com.dulo.core.access.port.out.RoleRepository;
 import com.dulo.core.access.port.out.UserRepository;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.CurrentUserService;
-import com.dulo.core.access.service.RoleAdministrationService;
 import com.dulo.core.access.service.UserAdministrationService;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
@@ -61,10 +59,9 @@ public class CoreServicesConfiguration {
     @Bean
     AccessPolicy accessPolicy(
             final UserRepository users,
-            final RoleRepository roles,
             final TreeSettingsRepository trees,
             final FeatureOverridesPort featureOverrides) {
-        return new AccessPolicy(users, roles, trees, featureOverrides);
+        return new AccessPolicy(users, trees, featureOverrides);
     }
 
     @Bean
@@ -139,18 +136,6 @@ public class CoreServicesConfiguration {
         return new PlaceService(places, events, changes, accessPolicy, recorder, unitOfWork);
     }
 
-    @Bean
-    RoleAdministrationService roleAdministrationService(
-            final RoleRepository roles,
-            final UserRepository users,
-            final IdentityProvidersPort providers,
-            final AccessPolicy accessPolicy,
-            final ChangeRecorder recorder,
-            final UnitOfWork unitOfWork) {
-        return new RoleAdministrationService(
-                roles, users, providers, accessPolicy, recorder, unitOfWork);
-    }
-
     /** The version comes from the build information Maven writes into the JAR. */
     @Bean
     ServerInfoService serverInfoService(
@@ -168,7 +153,6 @@ public class CoreServicesConfiguration {
     @Bean
     SetupService setupService(
             final UserRepository users,
-            final RoleRepository roles,
             final TreeSettingsRepository trees,
             final IdentityProvidersPort providers,
             final FeatureOverridesPort featureOverrides,
@@ -178,7 +162,6 @@ public class CoreServicesConfiguration {
             final UnitOfWork unitOfWork) {
         return new SetupService(
                 users,
-                roles,
                 trees,
                 providers,
                 featureOverrides,
@@ -207,13 +190,11 @@ public class CoreServicesConfiguration {
     @Bean
     UserAdministrationService userAdministrationService(
             final UserRepository users,
-            final RoleRepository roles,
             final AccessPolicy accessPolicy,
             final ChangeRecorder recorder,
             final SignInsPort signIns,
             final UnitOfWork unitOfWork) {
-        return new UserAdministrationService(
-                users, roles, accessPolicy, recorder, signIns, unitOfWork);
+        return new UserAdministrationService(users, accessPolicy, recorder, signIns, unitOfWork);
     }
 
     @Bean

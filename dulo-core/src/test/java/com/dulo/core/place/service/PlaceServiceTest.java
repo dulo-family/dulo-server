@@ -8,7 +8,7 @@ import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
@@ -35,7 +35,7 @@ class PlaceServiceTest {
 
     private final Genealogy tree = new Genealogy();
     private final PlaceService service = this.tree.placeService();
-    private final UserId editor = this.tree.user(DefaultRoles.EDITOR);
+    private final UserId editor = this.tree.user(Role.EDITOR);
 
     private static PlaceContent content(final String name, final @Nullable PlaceId enclosedBy) {
         return new PlaceContent(name, PlaceType.TOWN, null, enclosedBy);
@@ -149,8 +149,8 @@ class PlaceServiceTest {
     @Test
     void checksVersionsAccessAndExistence() {
         final Place town = this.service.createPlace(this.editor, content("Stadt", null));
-        final UserId viewer = this.tree.user(DefaultRoles.VIEWER);
-        final UserId contributor = this.tree.user(DefaultRoles.CONTRIBUTOR);
+        final UserId viewer = this.tree.user(Role.VIEWER);
+        final UserId contributor = this.tree.user(Role.CONTRIBUTOR);
 
         assertThat(this.service.place(viewer, town.id())).isEqualTo(town);
         assertThatThrownBy(() -> this.service.createPlace(viewer, content("No", null)))

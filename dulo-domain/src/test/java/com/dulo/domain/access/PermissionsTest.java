@@ -36,23 +36,6 @@ class PermissionsTest {
     }
 
     @Test
-    void unionCombinesGrants() {
-        final Permissions viewPeople = new Permissions(Map.of(Feature.PEOPLE, Set.of(Access.VIEW)));
-        final Permissions editPeopleViewPlaces =
-                new Permissions(
-                        Map.of(
-                                Feature.PEOPLE, Set.of(Access.EDIT),
-                                Feature.PLACES, Set.of(Access.VIEW)));
-
-        final Permissions union = viewPeople.union(editPeopleViewPlaces);
-
-        assertThat(union.accessTo(Feature.PEOPLE))
-                .containsExactlyInAnyOrder(Access.VIEW, Access.EDIT);
-        assertThat(union.accessTo(Feature.PLACES)).containsExactly(Access.VIEW);
-        assertThat(union.grants()).containsOnlyKeys(Feature.PEOPLE, Feature.PLACES);
-    }
-
-    @Test
     void coversWhatItGrants() {
         final Permissions viewPeople = new Permissions(Map.of(Feature.PEOPLE, Set.of(Access.VIEW)));
         final Permissions editPeople =

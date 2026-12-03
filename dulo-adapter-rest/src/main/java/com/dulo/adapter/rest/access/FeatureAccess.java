@@ -7,11 +7,7 @@ import com.dulo.domain.feature.Feature;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /** The access granted on one feature. */
 public record FeatureAccess(
@@ -30,31 +26,5 @@ public record FeatureAccess(
                                         .map(Access::key)
                                         .toList()))
                 .toList();
-    }
-
-    /**
-     * Parses entries into permissions. Entries for the same feature are merged.
-     *
-     * @throws IllegalArgumentException for an unknown feature or access key
-     */
-    public static Permissions toPermissions(final List<FeatureAccess> entries) {
-        final Map<Feature, Set<Access>> grants = new EnumMap<>(Feature.class);
-        for (final FeatureAccess entry : entries) {
-            final Feature feature =
-                    Feature.fromKey(entry.feature())
-                            .orElseThrow(() ->
-                                    new IllegalArgumentException(
-                                            "Unknown feature '%s'".formatted(entry.feature())));
-            final Set<Access> access =
-                    grants.computeIfAbsent(feature, _ -> EnumSet.noneOf(Access.class));
-            for (final String key : entry.access()) {
-                access.add(
-                        Access.fromKey(key)
-                                .orElseThrow(() ->
-                                        new IllegalArgumentException(
-                                                "Unknown access '%s'".formatted(key))));
-            }
-        }
-        return new Permissions(grants);
     }
 }

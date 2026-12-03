@@ -1,8 +1,6 @@
 package com.dulo.adapter.rest.error;
 
 import com.dulo.adapter.rest.audit.ChangeEventResponse;
-import com.dulo.core.access.port.in.RoleExistsException;
-import com.dulo.core.access.port.in.RoleInUseException;
 import com.dulo.core.access.port.in.UserActiveException;
 import com.dulo.core.setup.port.in.InvalidSetupTokenException;
 import com.dulo.core.setup.port.in.SetupCompletedException;
@@ -12,7 +10,6 @@ import com.dulo.core.shared.port.in.VersionRequiredException;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.NotFoundException;
-import com.dulo.domain.user.UserId;
 
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -75,20 +72,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail notFound(final NotFoundException e) {
         return ProblemType.NOT_FOUND.problem(e.getMessage());
-    }
-
-    @ExceptionHandler
-    ProblemDetail roleExists(final RoleExistsException e) {
-        return ProblemType.ROLE_EXISTS.problem(e.getMessage());
-    }
-
-    /** Says what uses the role, so an administrator can free it. */
-    @ExceptionHandler
-    ProblemDetail roleInUse(final RoleInUseException e) {
-        final ProblemDetail problem = ProblemType.ROLE_IN_USE.problem(e.getMessage());
-        problem.setProperty("users", e.users().stream().map(UserId::toString).toList());
-        problem.setProperty("identityProviders", e.identityProviders());
-        return problem;
     }
 
     @ExceptionHandler

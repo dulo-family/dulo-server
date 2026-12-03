@@ -5,8 +5,7 @@ import com.dulo.core.event.service.EventService;
 import com.dulo.core.family.service.FamilyService;
 import com.dulo.core.person.service.PersonService;
 import com.dulo.core.place.service.PlaceService;
-import com.dulo.domain.access.DefaultRoles;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.tree.TreeSettings;
@@ -38,14 +37,10 @@ public final class Genealogy {
     private final InMemoryEvents events = new InMemoryEvents();
     private final InMemoryChangeEvents changes = new InMemoryChangeEvents();
     private final AccessPolicy accessPolicy =
-            new AccessPolicy(
-                    this.users,
-                    new InMemoryRoles(DefaultRoles.all()),
-                    this.trees,
-                    FeatureOverrides::none);
+            new AccessPolicy(this.users, this.trees, FeatureOverrides::none);
 
     /** An active user with the role, stored. */
-    public UserId user(final RoleKey role) {
+    public UserId user(final Role role) {
         return this.users.save(Users.user(UserStatus.ACTIVE, role)).id();
     }
 

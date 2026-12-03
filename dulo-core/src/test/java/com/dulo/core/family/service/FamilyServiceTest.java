@@ -9,7 +9,7 @@ import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
@@ -38,7 +38,7 @@ class FamilyServiceTest {
 
     private final Genealogy tree = new Genealogy();
     private final FamilyService service = this.tree.familyService();
-    private final UserId editor = this.tree.user(DefaultRoles.EDITOR);
+    private final UserId editor = this.tree.user(Role.EDITOR);
     private final PersonId mother = this.person();
     private final PersonId father = this.person();
     private final PersonId child = this.person();
@@ -162,7 +162,7 @@ class FamilyServiceTest {
     @Test
     void checksVersionsAccessAndExistence() {
         final Family family = this.service.createFamily(this.editor, this.parentsWithChild());
-        final UserId viewer = this.tree.user(DefaultRoles.VIEWER);
+        final UserId viewer = this.tree.user(Role.VIEWER);
 
         assertThatThrownBy(() -> this.service.createFamily(viewer, this.parentsWithChild()))
                 .isInstanceOf(AccessDeniedException.class);

@@ -32,8 +32,8 @@
           "description" : "OAuth2 client secret registered with the provider."
         },
         "default-role" : {
-          "type" : "string",
-          "description" : "Dulo role for users whose claims match no role mapping."
+          "$ref" : "#/$defs/Role",
+          "description" : "Dulo role for users whose claims match no role mapping: viewer, contributor, editor or admin."
         },
         "display-name" : {
           "type" : "string",
@@ -46,10 +46,10 @@
         "role-mappings" : {
           "type" : "object",
           "additionalProperties" : {
-            "type" : "string",
-            "description" : "Maps each value of the roles claim to one Dulo role, e.g. {dulo-admins: admin}."
+            "$ref" : "#/$defs/Role",
+            "description" : "Maps each value of the roles claim to one Dulo role: viewer, contributor, editor or admin, e.g. {dulo-admins: admin}."
           },
-          "description" : "Maps each value of the roles claim to one Dulo role, e.g. {dulo-admins: admin}."
+          "description" : "Maps each value of the roles claim to one Dulo role: viewer, contributor, editor or admin, e.g. {dulo-admins: admin}."
         },
         "scopes" : {
           "description" : "Requested scopes.",
@@ -67,6 +67,10 @@
       },
       "required" : [ "client-id", "type" ],
       "additionalProperties" : false
+    },
+    "Role" : {
+      "type" : "string",
+      "enum" : [ "viewer", "contributor", "editor", "admin" ]
     },
     "URI" : {
       "type" : "string"

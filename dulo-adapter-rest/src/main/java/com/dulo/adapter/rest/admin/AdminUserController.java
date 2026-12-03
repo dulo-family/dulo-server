@@ -46,10 +46,8 @@ import java.util.List;
 @ApiResponse(
         responseCode = "403",
         description =
-                "The caller may not do this: they lack the access, or, unless they are root,"
-                        + " the user may do more than they may, or an added role grants more than"
-                        + " they have. The problem type is `urn:dulo:problem:forbidden`, or says"
-                        + " why the account is not active.",
+                "The caller may not do this. The problem type is"
+                        + " `urn:dulo:problem:forbidden`, or says why the account is not active.",
         content =
                 @Content(
                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

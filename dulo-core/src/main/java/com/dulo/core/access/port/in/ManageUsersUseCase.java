@@ -1,6 +1,6 @@
 package com.dulo.core.access.port.in;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserStatus;
@@ -36,11 +36,9 @@ public interface ManageUsersUseCase {
      * @return the changed user
      * @throws com.dulo.domain.shared.NotFoundException if the user doesn't exist
      * @throws com.dulo.domain.shared.ConcurrentModificationException if the version is stale
-     * @throws IllegalArgumentException for an unknown role, a change to the caller's own status, or
-     *     a status other than active for the root user
-     * @throws com.dulo.domain.access.AccessDeniedException if the caller may not edit users, or,
-     *     unless they are root, the user may do more than the caller or an added role grants more
-     *     than the caller has
+     * @throws IllegalArgumentException for a change to the caller's own status, or a status other
+     *     than active for the root user
+     * @throws com.dulo.domain.access.AccessDeniedException if the caller may not edit users
      */
     User updateUser(UserId caller, UserId id, long expectedVersion, UserChange change);
 
@@ -54,8 +52,7 @@ public interface ManageUsersUseCase {
      * @throws com.dulo.domain.shared.ConcurrentModificationException if the version is stale
      * @throws UserActiveException if the user is active: disable them first
      * @throws IllegalArgumentException for the caller themselves or the root user
-     * @throws com.dulo.domain.access.AccessDeniedException if the caller may not delete users, or,
-     *     unless they are root, the user may do more than the caller
+     * @throws com.dulo.domain.access.AccessDeniedException if the caller may not delete users
      */
     void deleteUser(UserId caller, UserId id, long expectedVersion);
 
@@ -66,7 +63,7 @@ public interface ManageUsersUseCase {
      * @param manualRoles the roles an administrator assigns, replacing the current ones. Roles from
      *     the identity provider's claims can't be changed here.
      */
-    record UserChange(@Nullable UserStatus status, @Nullable Set<RoleKey> manualRoles) {
+    record UserChange(@Nullable UserStatus status, @Nullable Set<Role> manualRoles) {
 
         public UserChange {
             manualRoles = manualRoles == null ? null : Set.copyOf(manualRoles);

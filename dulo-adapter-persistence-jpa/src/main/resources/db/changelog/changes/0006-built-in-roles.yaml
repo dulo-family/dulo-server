@@ -1,0 +1,14 @@
+# Only the built-in roles exist, and their permissions are fixed in code: custom roles are removed
+# from users, and the role tables go. Role changes in the audit history stay.
+databaseChangeLog:
+  - changeSet:
+      id: 0006-built-in-roles
+      author: dulo
+      changes:
+        - delete:
+            tableName: user_role
+            where: role_key NOT IN ('viewer', 'contributor', 'editor', 'admin')
+        - dropTable:
+            tableName: role_permission
+        - dropTable:
+            tableName: dulo_role

@@ -50,16 +50,4 @@ public record Permissions(Map<Feature, Set<Access>> grants) {
         return Arrays.stream(Feature.values())
                 .allMatch(f -> this.accessTo(f).containsAll(other.accessTo(f)));
     }
-
-    /** Everything either this or the other permissions grant. */
-    public Permissions union(final Permissions other) {
-        final Map<Feature, Set<Access>> merged = new EnumMap<>(Feature.class);
-        for (final Feature feature : Feature.values()) {
-            final Set<Access> access = EnumSet.noneOf(Access.class);
-            access.addAll(this.accessTo(feature));
-            access.addAll(other.accessTo(feature));
-            merged.put(feature, access);
-        }
-        return new Permissions(merged);
-    }
 }

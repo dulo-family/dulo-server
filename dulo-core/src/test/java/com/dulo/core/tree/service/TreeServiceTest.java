@@ -6,14 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.core.testing.Users;
 import com.dulo.core.tree.port.in.TreeView;
 import com.dulo.core.tree.port.in.UpdateTreeUseCase;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.FieldChange;
@@ -43,11 +42,7 @@ class TreeServiceTest {
             new TreeService(
                     this.trees,
                     () -> this.overrides,
-                    new AccessPolicy(
-                            this.users,
-                            new InMemoryRoles(DefaultRoles.all()),
-                            this.trees,
-                            () -> this.overrides),
+                    new AccessPolicy(this.users, this.trees, () -> this.overrides),
                     this.events.recorder(),
                     new DirectUnitOfWork());
 
@@ -85,8 +80,7 @@ class TreeServiceTest {
     void administratorsChangeTheTree() {
         final TreeSettings tree =
                 this.trees.save(TreeSettings.create("The Smiths", "Since 1820", Set.of()));
-        final UserId admin =
-                this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.ADMIN)).id();
+        final UserId admin = this.users.save(Users.user(UserStatus.ACTIVE, Role.ADMIN)).id();
 
         final TreeView renamed =
                 this.service.updateTree(
@@ -120,10 +114,8 @@ class TreeServiceTest {
     void treeChangesNeedAdministrationAndTheCurrentVersion() {
         final TreeSettings tree =
                 this.trees.save(TreeSettings.create("The Smiths", null, Set.of()));
-        final UserId editor =
-                this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.EDITOR)).id();
-        final UserId admin =
-                this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.ADMIN)).id();
+        final UserId editor = this.users.save(Users.user(UserStatus.ACTIVE, Role.EDITOR)).id();
+        final UserId admin = this.users.save(Users.user(UserStatus.ACTIVE, Role.ADMIN)).id();
         final UpdateTreeUseCase.TreeChange change =
                 new UpdateTreeUseCase.TreeChange("Renamed", null, null);
 

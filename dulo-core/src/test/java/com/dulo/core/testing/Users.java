@@ -1,6 +1,6 @@
 package com.dulo.core.testing;
 
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
@@ -17,7 +17,7 @@ public final class Users {
     private Users() {}
 
     /** A new user with the given status and manual roles, not stored yet. */
-    public static User user(final UserStatus status, final RoleKey... roles) {
+    public static User user(final UserStatus status, final Role... roles) {
         return User.register(
                         new ExternalIdentity("test", UserId.newId().toString()),
                         null,

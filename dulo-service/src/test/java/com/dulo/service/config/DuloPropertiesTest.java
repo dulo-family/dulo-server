@@ -3,6 +3,7 @@ package com.dulo.service.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
+import java.util.HashMap;
 import java.util.Map;
 
 class DuloPropertiesTest {
@@ -93,7 +95,7 @@ class DuloPropertiesTest {
         assertThat(provider.type()).isEqualTo(DuloProperties.ProviderType.OIDC);
         assertThat(provider.scopes()).containsExactly("openid", "profile", "email");
         assertThat(provider.claims().roles()).isEqualTo("groups");
-        assertThat(provider.roleMappings()).containsEntry("admins", "admin");
+        assertThat(provider.roleMappings()).containsEntry("admins", Role.ADMIN);
     }
 
     @Test
@@ -113,5 +115,23 @@ class DuloPropertiesTest {
                 .rootCause()
                 .hasMessageContaining("one role")
                 .hasMessageContaining("admins.0");
+    }
+
+    @Test
+    void acceptsOnlyTheBuiltInRoles() {
+        final Map<String, String> values = new HashMap<>();
+        values.put("dulo.identity.providers.pocketid.type", "oidc");
+        values.put("dulo.identity.providers.pocketid.issuer-uri", "https://id.example.com");
+        values.put("dulo.identity.providers.pocketid.client-id", "dulo");
+        values.put("dulo.identity.providers.pocketid.default-role", "moderator");
+
+        assertThatThrownBy(() -> bind(values))
+                .isInstanceOf(BindException.class)
+                .hasMessageContaining("dulo.identity.providers.pocketid.default-role");
+        values.put("dulo.identity.providers.pocketid.default-role", "viewer");
+        values.put("dulo.identity.providers.pocketid.role-mappings.moderators", "moderator");
+        assertThatThrownBy(() -> bind(values))
+                .isInstanceOf(BindException.class)
+                .hasMessageContaining("dulo.identity.providers.pocketid.role-mappings");
     }
 }

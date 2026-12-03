@@ -8,7 +8,7 @@ import com.dulo.core.identity.port.out.IdentityProvidersPort;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
 import com.dulo.core.testing.InMemoryUsers;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.FieldChange;
@@ -33,13 +33,11 @@ import java.util.Set;
 class SignInServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-13T10:00:00Z");
-    private static final RoleKey ADMIN = new RoleKey("admin");
-    private static final RoleKey VIEWER = new RoleKey("viewer");
     private static final ExternalIdentity ADA = new ExternalIdentity("pocketid", "ada");
 
     private final InMemoryUsers users = new InMemoryUsers();
     private RegistrationMode mode = RegistrationMode.APPROVAL;
-    private RoleMapping mapping = new RoleMapping(Map.of("family-admins", ADMIN), VIEWER);
+    private RoleMapping mapping = new RoleMapping(Map.of("family-admins", Role.ADMIN), Role.VIEWER);
     private final InMemoryChangeEvents events = new InMemoryChangeEvents();
     private final SignInService service =
             new SignInService(
@@ -75,7 +73,7 @@ class SignInServiceTest {
         final User user = this.signInAndLoad(signIn("other"));
 
         assertThat(user.status()).isEqualTo(UserStatus.PENDING);
-        assertThat(user.claimRoles()).containsExactly(VIEWER);
+        assertThat(user.claimRoles()).containsExactly(Role.VIEWER);
         assertThat(user.email()).isEqualTo("ada@example.com");
         assertThat(user.lastSignIn()).isEqualTo(NOW);
     }
@@ -92,7 +90,7 @@ class SignInServiceTest {
         final User user = this.signInAndLoad(signIn("family-admins"));
 
         assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(user.claimRoles()).containsExactly(ADMIN);
+        assertThat(user.claimRoles()).containsExactly(Role.ADMIN);
     }
 
     @Test
@@ -141,7 +139,7 @@ class SignInServiceTest {
 
         final User user = this.users.findById(id).orElseThrow();
         assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
-        assertThat(user.claimRoles()).containsExactly(ADMIN);
+        assertThat(user.claimRoles()).containsExactly(Role.ADMIN);
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.dulo.adapter.persistence.jpa.user;
 
 import com.dulo.core.access.port.out.UserRepository;
-import com.dulo.domain.access.RoleKey;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
@@ -29,10 +29,11 @@ public class UserPersistenceAdapter implements UserRepository {
         }
     }
 
-    private static Set<RoleKey> roles(final UserJpaEntity entity, final String source) {
+    private static Set<Role> roles(final UserJpaEntity entity, final String source) {
         return entity.getRoles().stream()
                 .filter(assignment -> assignment.source().equals(source))
-                .map(assignment -> new RoleKey(assignment.roleKey()))
+                // Only the built-in roles exist; changeset 0006 removed the others.
+                .flatMap(assignment -> Role.fromKey(assignment.roleKey()).stream())
                 .collect(Collectors.toSet());
     }
 
@@ -41,11 +42,11 @@ public class UserPersistenceAdapter implements UserRepository {
         user.claimRoles()
                 .forEach(role ->
                         assignments.add(
-                                new UserRoleAssignment(role.value(), UserRoleAssignment.CLAIM)));
+                                new UserRoleAssignment(role.key(), UserRoleAssignment.CLAIM)));
         user.manualRoles()
                 .forEach(role ->
                         assignments.add(
-                                new UserRoleAssignment(role.value(), UserRoleAssignment.MANUAL)));
+                                new UserRoleAssignment(role.key(), UserRoleAssignment.MANUAL)));
         return assignments;
     }
 
@@ -81,13 +82,6 @@ public class UserPersistenceAdapter implements UserRepository {
         return this.repository
                 .findByProviderIdAndExternalSubject(identity.providerId(), identity.subject())
                 .map(UserPersistenceAdapter::toDomain);
-    }
-
-    @Override
-    public List<User> findAllWithRole(final RoleKey role) {
-        return this.repository.findDistinctByRolesRoleKeyOrderByIdAsc(role.value()).stream()
-                .map(UserPersistenceAdapter::toDomain)
-                .toList();
     }
 
     @Override

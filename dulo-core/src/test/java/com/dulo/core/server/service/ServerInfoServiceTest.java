@@ -6,12 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.server.port.in.ServerInfo;
 import com.dulo.core.testing.DirectUnitOfWork;
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.core.testing.Users;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.user.UserStatus;
 
@@ -27,11 +25,7 @@ class ServerInfoServiceTest {
     private final ServerInfoService service =
             new ServerInfoService(
                     new ServerInfo("1.2.3"),
-                    new AccessPolicy(
-                            this.users,
-                            new InMemoryRoles(DefaultRoles.all()),
-                            this.trees,
-                            () -> this.overrides),
+                    new AccessPolicy(this.users, this.trees, () -> this.overrides),
                     new DirectUnitOfWork());
 
     @Test

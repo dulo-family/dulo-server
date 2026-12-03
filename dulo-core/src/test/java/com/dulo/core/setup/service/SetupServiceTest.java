@@ -11,17 +11,12 @@ import com.dulo.core.setup.port.in.SetupCompletedException;
 import com.dulo.core.setup.port.in.SetupDefaults;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.core.testing.Users;
 import com.dulo.core.tree.port.in.TreeView;
-import com.dulo.domain.access.Access;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
-import com.dulo.domain.access.Permissions;
 import com.dulo.domain.access.Role;
-import com.dulo.domain.access.RoleKey;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeKind;
 import com.dulo.domain.audit.EntityType;
@@ -47,19 +42,16 @@ import java.util.Set;
 class SetupServiceTest {
 
     private static final String TOKEN = "setup-token";
-    private static final RoleKey READERS = new RoleKey("readers");
     private static final IdentityProvider POCKET_ID =
             new IdentityProvider("pocketid", "Pocket ID", IdentityProviderType.OIDC);
 
     private final InMemoryUsers users = new InMemoryUsers();
-    private final InMemoryRoles roles = new InMemoryRoles(List.of());
     private final InMemoryTrees trees = new InMemoryTrees(null);
-    private RoleMapping mapping = new RoleMapping(Map.of("admins", DefaultRoles.ADMIN), null);
+    private final RoleMapping mapping = new RoleMapping(Map.of("admins", Role.ADMIN), null);
     private final InMemoryChangeEvents events = new InMemoryChangeEvents();
     private final SetupService service =
             new SetupService(
                     this.users,
-                    this.roles,
                     this.trees,
                     new IdentityProvidersPort() {
                         @Override
@@ -85,12 +77,9 @@ class SetupServiceTest {
                     this.events.recorder(),
                     new DirectUnitOfWork());
 
-    private static SetupCommand command(final SetupCommand.SetupRole... roles) {
+    private static SetupCommand command() {
         return new SetupCommand(
-                "The Smiths",
-                "Since 1820",
-                Set.of(Feature.PEOPLE, Feature.MAP_VIEW),
-                List.of(roles));
+                "The Smiths", "Since 1820", Set.of(Feature.PEOPLE, Feature.MAP_VIEW));
     }
 
     @Test
@@ -105,18 +94,10 @@ class SetupServiceTest {
     }
 
     @Test
-    void completingCreatesTheTreeAndRolesAndMakesTheCallerRoot() {
+    void completingCreatesTheTreeAndMakesTheCallerRoot() {
         final User caller = this.users.save(Users.user(UserStatus.PENDING));
-        final Permissions viewPeople = new Permissions(Map.of(Feature.PEOPLE, Set.of(Access.VIEW)));
 
-        final TreeView view =
-                this.service.complete(
-                        caller.id(),
-                        TOKEN,
-                        command(
-                                new SetupCommand.SetupRole(READERS, "Readers", viewPeople),
-                                new SetupCommand.SetupRole(
-                                        DefaultRoles.VIEWER, "Guests", Permissions.none())));
+        final TreeView view = this.service.complete(caller.id(), TOKEN, command());
 
         assertThat(view.tree().name()).isEqualTo("The Smiths");
         assertThat(view.features())
@@ -125,26 +106,6 @@ class SetupServiceTest {
                         new FeatureState(Feature.MAP_VIEW, false, true),
                         new FeatureState(Feature.TIMELINE, false, false));
         assertThat(this.trees.find()).contains(view.tree());
-        assertThat(this.roles.findAll())
-                .extracting(Role::key)
-                .containsExactlyInAnyOrder(
-                        DefaultRoles.ADMIN,
-                        DefaultRoles.EDITOR,
-                        DefaultRoles.CONTRIBUTOR,
-                        DefaultRoles.VIEWER,
-                        READERS);
-        assertThat(this.roles.find(READERS))
-                .hasValueSatisfying(role -> {
-                    assertThat(role.builtIn()).isFalse();
-                    assertThat(role.permissions()).isEqualTo(viewPeople);
-                });
-        // A built-in role keeps its flag when the setup changes it.
-        assertThat(this.roles.find(DefaultRoles.VIEWER))
-                .hasValueSatisfying(role -> {
-                    assertThat(role.builtIn()).isTrue();
-                    assertThat(role.name()).isEqualTo("Guests");
-                    assertThat(role.permissions()).isEqualTo(Permissions.none());
-                });
         assertThat(this.users.findById(caller.id()))
                 .hasValueSatisfying(user -> {
                     assertThat(user.root()).isTrue();
@@ -153,7 +114,6 @@ class SetupServiceTest {
         assertThat(this.service.isSetupPending()).isFalse();
         // One action: the same actor, time and correlation for every event.
         assertThat(this.events.kinds(EntityType.TREE)).containsExactly(ChangeKind.CREATED);
-        assertThat(this.events.kinds(EntityType.ROLE)).hasSize(5).containsOnly(ChangeKind.CREATED);
         assertThat(this.events.kinds(EntityType.USER)).containsExactly(ChangeKind.CHANGED);
         assertThat(this.events.all())
                 .extracting(ChangeEvent::actor, ChangeEvent::correlationId)
@@ -203,39 +163,25 @@ class SetupServiceTest {
     @Test
     void rejectsInvalidCommandsWithoutChangingAnything() {
         final UserId caller = this.users.save(Users.user(UserStatus.ACTIVE)).id();
-        final SetupCommand.SetupRole readers =
-                new SetupCommand.SetupRole(READERS, "Readers", Permissions.none());
 
-        assertThatThrownBy(() -> this.service.complete(caller, TOKEN, command(readers, readers)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("defined twice");
-        this.mapping = new RoleMapping(Map.of("readers", READERS), null);
-        assertThatThrownBy(() -> this.service.complete(caller, TOKEN, command()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("'pocketid'")
-                .hasMessageContaining("'readers'");
-        this.mapping = new RoleMapping(Map.of(), new RoleKey("guests"));
-        assertThatThrownBy(() -> this.service.complete(caller, TOKEN, command()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("'guests'");
-        this.mapping = RoleMapping.none();
         assertThatThrownBy(() ->
-                        this.service.complete(
-                                caller, TOKEN, new SetupCommand(" ", null, Set.of(), List.of())))
+                        this.service.complete(caller, TOKEN, new SetupCommand(" ", null, Set.of())))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Tree name");
         assertThatThrownBy(() -> this.service.complete(UserId.newId(), TOKEN, command()))
                 .isInstanceOf(AccessDeniedException.class);
 
         assertThat(this.service.isSetupPending()).isTrue();
-        assertThat(this.roles.findAll()).isEmpty();
+        assertThat(this.trees.find()).isEmpty();
+        assertThat(this.events.all()).isEmpty();
     }
 
     @Test
     void defaultsDescribeTheStartingPoint() {
         final SetupDefaults defaults = this.service.defaults(TOKEN);
 
-        assertThat(defaults.roles()).isEqualTo(DefaultRoles.all());
+        assertThat(defaults.roles())
+                .containsExactly(Role.ADMIN, Role.EDITOR, Role.CONTRIBUTOR, Role.VIEWER);
         assertThat(defaults.features())
                 .extracting(FeatureState::feature)
                 .doesNotContain(Feature.ADMINISTRATION)

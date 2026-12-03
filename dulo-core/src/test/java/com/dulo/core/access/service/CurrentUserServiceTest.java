@@ -5,14 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dulo.core.access.port.in.CurrentUserView;
 import com.dulo.core.testing.DirectUnitOfWork;
-import com.dulo.core.testing.InMemoryRoles;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
 import com.dulo.core.testing.Users;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.access.AccessDeniedException;
-import com.dulo.domain.access.DefaultRoles;
 import com.dulo.domain.access.Permissions;
+import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.tree.TreeSettings;
@@ -36,14 +35,13 @@ class CurrentUserServiceTest {
                     this.users,
                     new AccessPolicy(
                             this.users,
-                            new InMemoryRoles(DefaultRoles.all()),
                             this.trees,
                             () -> new FeatureOverrides(Map.of(Feature.MAP_VIEW, false))),
                     new DirectUnitOfWork());
 
     @Test
     void permissionsCoverOnlyEnabledFeatures() {
-        final User viewer = this.users.save(Users.user(UserStatus.ACTIVE, DefaultRoles.VIEWER));
+        final User viewer = this.users.save(Users.user(UserStatus.ACTIVE, Role.VIEWER));
 
         final CurrentUserView view = this.service.currentUser(viewer.id());
 
@@ -64,7 +62,7 @@ class CurrentUserServiceTest {
 
     @Test
     void pendingUsersSeeThemselvesButMayDoNothing() {
-        final User pending = this.users.save(Users.user(UserStatus.PENDING, DefaultRoles.ADMIN));
+        final User pending = this.users.save(Users.user(UserStatus.PENDING, Role.ADMIN));
 
         final CurrentUserView view = this.service.currentUser(pending.id());
 
