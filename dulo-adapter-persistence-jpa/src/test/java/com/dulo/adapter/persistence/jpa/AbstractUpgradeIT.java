@@ -9,6 +9,7 @@ import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.identity.port.out.SigningKeyRepository;
 import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.out.UnitOfWork;
 import com.dulo.core.tree.port.out.TreeSettingsRepository;
 import com.dulo.domain.access.Role;
@@ -37,10 +38,12 @@ import com.dulo.domain.person.NameType;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.PersonName;
+import com.dulo.domain.person.PersonSort;
 import com.dulo.domain.person.Sex;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.tree.TreeId;
@@ -254,10 +257,11 @@ abstract class AbstractUpgradeIT {
                                 this.bean(UserRepository.class)
                                         .find(
                                                 UserQuery.all(),
-                                                UserSort.FIRST_SIGN_IN,
-                                                SortOrder.ASC,
-                                                null,
-                                                10)))
+                                                new PageRequest<>(
+                                                        UserSort.FIRST_SIGN_IN,
+                                                        SortOrder.ASC,
+                                                        null,
+                                                        10))))
                 .containsExactly(
                         new User(
                                 IVAN_USER,
@@ -309,7 +313,8 @@ abstract class AbstractUpgradeIT {
         assertThat(
                         this.read(() ->
                                 users.find(
-                                        UserQuery.all(), UserSort.NAME, SortOrder.ASC, null, 10)))
+                                        UserQuery.all(),
+                                        new PageRequest<>(UserSort.NAME, SortOrder.ASC, null, 10))))
                 .extracting(User::id)
                 .containsExactly(userId(102), userId(103), IVAN_USER);
 
@@ -318,22 +323,66 @@ abstract class AbstractUpgradeIT {
                         this.read(() ->
                                 users.find(
                                         new UserQuery(List.of("petrov", "ivan@"), null, null, null),
-                                        UserSort.FIRST_SIGN_IN,
-                                        SortOrder.ASC,
-                                        null,
-                                        10)))
+                                        new PageRequest<>(
+                                                UserSort.FIRST_SIGN_IN, SortOrder.ASC, null, 10))))
                 .extracting(User::id)
                 .containsExactly(IVAN_USER);
         assertThat(
                         this.read(() ->
                                 users.find(
                                         new UserQuery(List.of("elena"), null, null, null),
-                                        UserSort.FIRST_SIGN_IN,
-                                        SortOrder.ASC,
-                                        null,
-                                        10)))
+                                        new PageRequest<>(
+                                                UserSort.FIRST_SIGN_IN, SortOrder.ASC, null, 10))))
                 .extracting(User::id)
                 .containsExactly(userId(103));
+    }
+
+    @Test
+    void computesThePeoplesAndPlacesFoldedNames() {
+        final PersonRepository people = this.bean(PersonRepository.class);
+        final PlaceRepository places = this.bean(PlaceRepository.class);
+
+        // Latin searches find Cyrillic names, in any of a person's names.
+        assertThat(
+                        this.read(() ->
+                                people.find(
+                                        List.of("ivan"),
+                                        new PageRequest<>(
+                                                PersonSort.GIVEN, SortOrder.ASC, null, 10))))
+                .extracting(Person::id)
+                .containsExactly(MARIA, IVAN);
+        assertThat(
+                        this.read(() ->
+                                people.find(
+                                        List.of("petrov", "mimi"),
+                                        new PageRequest<>(
+                                                PersonSort.GIVEN, SortOrder.ASC, null, 10))))
+                .extracting(Person::id)
+                .containsExactly(MARIA);
+        assertThat(
+                        this.read(() ->
+                                people.find(
+                                        List.of(),
+                                        new PageRequest<>(
+                                                PersonSort.SURNAME, SortOrder.DESC, null, 10))))
+                .extracting(Person::id)
+                .containsExactly(IVAN, MARIA, ELENA);
+        assertThat(
+                        this.read(() ->
+                                places.find(
+                                        List.of("balgar"),
+                                        new PageRequest<>(
+                                                PlaceSort.NAME, SortOrder.ASC, null, 10))))
+                .extracting(Place::id)
+                .containsExactly(BULGARIA);
+        assertThat(
+                        this.read(() ->
+                                places.find(
+                                        List.of(),
+                                        new PageRequest<>(
+                                                PlaceSort.NAME, SortOrder.ASC, null, 10))))
+                .extracting(Place::id)
+                .containsExactly(SOFIA, BULGARIA);
     }
 
     @Test

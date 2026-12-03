@@ -1,11 +1,9 @@
 package com.dulo.core.person.port.out;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.PersonSort;
-import com.dulo.domain.shared.PagePosition;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,17 +14,14 @@ public interface PersonRepository {
     Optional<Person> find(PersonId id);
 
     /**
-     * People sorted by {@link Person#sortName(PersonSort)}, then by id.
+     * People sorted by {@link Person#sortName(PersonSort)}, then by id, in the page's order, read
+     * with its {@link PageRequest#readLimit()}.
      *
-     * @param search only people with a name whose {@link
-     *     com.dulo.domain.person.PersonName#searchText()} contains this lower-case text, or null
-     *     for all
-     * @param sort the order
-     * @param after only people after this position in that order, or null to start with the first
-     * @param limit the maximum number of people
+     * @param terms folded words that must each be in the {@link
+     *     com.dulo.domain.person.PersonName#searchText()} of one of the person's names; none for
+     *     all
      */
-    List<Person> find(
-            @Nullable String search, PersonSort sort, @Nullable PagePosition after, int limit);
+    List<Person> find(List<String> terms, PageRequest<PersonSort> page);
 
     /**
      * Inserts a new person or updates an existing one.

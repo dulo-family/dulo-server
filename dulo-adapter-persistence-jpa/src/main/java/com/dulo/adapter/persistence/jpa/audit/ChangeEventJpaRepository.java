@@ -8,4 +8,6 @@ interface ChangeEventJpaRepository extends JpaRepository<ChangeEventJpaEntity, L
 
     List<ChangeEventJpaEntity> findAllByEntityTypeAndEntityIdOrderBySequenceAsc(
             String entityType, String entityId);
+
+    boolean existsByEntityTypeAndEntityId(String entityType, String entityId);
 }

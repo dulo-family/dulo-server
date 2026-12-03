@@ -7,6 +7,7 @@ import com.dulo.core.access.port.in.ManageUsersUseCase.UserChange;
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserFilter;
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserList;
 import com.dulo.core.access.port.in.UserActiveException;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
 import com.dulo.core.testing.InMemoryTrees;
@@ -58,7 +59,10 @@ class UserAdministrationServiceTest {
 
         assertThat(
                         this.service
-                                .users(this.admin, UserFilter.all(), OLDEST_FIRST, ASC, null, 50)
+                                .users(
+                                        this.admin,
+                                        UserFilter.all(),
+                                        PageRequest.of(OLDEST_FIRST, ASC, null, 50))
                                 .page()
                                 .items())
                 .extracting(User::id)
@@ -74,13 +78,16 @@ class UserAdministrationServiceTest {
         final User disabled = this.users.save(Users.user(UserStatus.DISABLED, Role.VIEWER));
 
         final UserList first =
-                this.service.users(this.admin, UserFilter.all(), OLDEST_FIRST, ASC, null, 2);
+                this.service.users(
+                        this.admin, UserFilter.all(), PageRequest.of(OLDEST_FIRST, ASC, null, 2));
         assertThat(first.page().items())
                 .extracting(User::id)
                 .containsExactly(this.admin, pending.id());
         final UserList second =
                 this.service.users(
-                        this.admin, UserFilter.all(), OLDEST_FIRST, ASC, first.page().next(), 2);
+                        this.admin,
+                        UserFilter.all(),
+                        PageRequest.of(OLDEST_FIRST, ASC, first.page().next(), 2));
         assertThat(second.page().items()).extracting(User::id).containsExactly(disabled.id());
         assertThat(second.page().next()).isNull();
         // Without filters, the counts are the totals, on every page.
@@ -92,11 +99,15 @@ class UserAdministrationServiceTest {
                                 UserStatus.DISABLED, 1L));
         assertThatThrownBy(() ->
                         this.service.users(
-                                this.admin, UserFilter.all(), OLDEST_FIRST, ASC, "nonsense", 2))
+                                this.admin,
+                                UserFilter.all(),
+                                PageRequest.of(OLDEST_FIRST, ASC, "nonsense", 2)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() ->
                         this.service.users(
-                                this.admin, UserFilter.all(), OLDEST_FIRST, ASC, null, 0))
+                                this.admin,
+                                UserFilter.all(),
+                                PageRequest.of(OLDEST_FIRST, ASC, null, 0)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -116,16 +127,20 @@ class UserAdministrationServiceTest {
                 .containsExactly(ana.id(), boris.id(), zora.id());
         // Pages go on in the same sort and order, and only there.
         final UserList first =
-                this.service.users(this.admin, mine, UserSort.LAST_SIGN_IN, SortOrder.ASC, null, 1);
+                this.service.users(
+                        this.admin,
+                        mine,
+                        PageRequest.of(UserSort.LAST_SIGN_IN, SortOrder.ASC, null, 1));
         assertThat(
                         this.service
                                 .users(
                                         this.admin,
                                         mine,
-                                        UserSort.LAST_SIGN_IN,
-                                        SortOrder.ASC,
-                                        first.page().next(),
-                                        2)
+                                        PageRequest.of(
+                                                UserSort.LAST_SIGN_IN,
+                                                SortOrder.ASC,
+                                                first.page().next(),
+                                                2))
                                 .page()
                                 .items())
                 .extracting(User::id)
@@ -134,10 +149,8 @@ class UserAdministrationServiceTest {
                         this.service.users(
                                 this.admin,
                                 mine,
-                                UserSort.NAME,
-                                SortOrder.ASC,
-                                first.page().next(),
-                                2))
+                                PageRequest.of(
+                                        UserSort.NAME, SortOrder.ASC, first.page().next(), 2)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -166,10 +179,7 @@ class UserAdministrationServiceTest {
                 this.service.users(
                         this.admin,
                         new UserFilter("ПЕТРОВ", null, null, UserStatus.PENDING),
-                        OLDEST_FIRST,
-                        ASC,
-                        null,
-                        50);
+                        PageRequest.of(OLDEST_FIRST, ASC, null, 50));
         assertThat(bySearch.page().items()).extracting(User::id).containsExactly(ivan.id());
         // The counts follow the search, not the status.
         assertThat(bySearch.counts())
@@ -183,10 +193,7 @@ class UserAdministrationServiceTest {
                                 .users(
                                         this.admin,
                                         new UserFilter("ivana", null, null, null),
-                                        OLDEST_FIRST,
-                                        ASC,
-                                        null,
-                                        50)
+                                        PageRequest.of(OLDEST_FIRST, ASC, null, 50))
                                 .page()
                                 .items())
                 .extracting(User::id)
@@ -196,10 +203,7 @@ class UserAdministrationServiceTest {
                                 .users(
                                         this.admin,
                                         new UserFilter(null, AccessLevel.NONE, null, null),
-                                        OLDEST_FIRST,
-                                        ASC,
-                                        null,
-                                        50)
+                                        PageRequest.of(OLDEST_FIRST, ASC, null, 50))
                                 .page()
                                 .items())
                 .extracting(User::id)
@@ -209,10 +213,7 @@ class UserAdministrationServiceTest {
                                 .users(
                                         this.admin,
                                         new UserFilter(null, null, "google", null),
-                                        OLDEST_FIRST,
-                                        ASC,
-                                        null,
-                                        50)
+                                        PageRequest.of(OLDEST_FIRST, ASC, null, 50))
                                 .page()
                                 .items())
                 .extracting(User::id)
@@ -221,10 +222,7 @@ class UserAdministrationServiceTest {
                         this.service.users(
                                 this.admin,
                                 new UserFilter("x".repeat(101), null, null, null),
-                                OLDEST_FIRST,
-                                ASC,
-                                null,
-                                50))
+                                PageRequest.of(OLDEST_FIRST, ASC, null, 50)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -374,7 +372,9 @@ class UserAdministrationServiceTest {
 
         assertThatThrownBy(() ->
                         this.service.users(
-                                viewer.id(), UserFilter.all(), OLDEST_FIRST, ASC, null, 50))
+                                viewer.id(),
+                                UserFilter.all(),
+                                PageRequest.of(OLDEST_FIRST, ASC, null, 50)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> this.service.user(viewer.id(), this.admin))
                 .isInstanceOf(AccessDeniedException.class);
@@ -398,7 +398,11 @@ class UserAdministrationServiceTest {
     }
 
     private List<UserId> ids(final UserFilter filter, final UserSort sort, final SortOrder order) {
-        return this.service.users(this.admin, filter, sort, order, null, 50).page().items().stream()
+        return this.service
+                .users(this.admin, filter, PageRequest.of(sort, order, null, 50))
+                .page()
+                .items()
+                .stream()
                 .map(User::id)
                 .toList();
     }

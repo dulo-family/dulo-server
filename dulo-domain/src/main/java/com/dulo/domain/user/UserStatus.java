@@ -1,7 +1,7 @@
 package com.dulo.domain.user;
 
-import java.util.Arrays;
-import java.util.Locale;
+import com.dulo.domain.shared.Keys;
+
 import java.util.Optional;
 
 public enum UserStatus {
@@ -15,11 +15,11 @@ public enum UserStatus {
 
     /** The status with the given {@link #key()}, ignoring case. */
     public static Optional<UserStatus> fromKey(final String key) {
-        return Arrays.stream(values()).filter(s -> s.key().equalsIgnoreCase(key)).findFirst();
+        return Keys.fromKey(UserStatus.class, key);
     }
 
     /** Stable external name, e.g. {@code pending}, used in the API and the database. */
     public String key() {
-        return this.name().toLowerCase(Locale.ROOT);
+        return Keys.key(this);
     }
 }

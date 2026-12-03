@@ -2,12 +2,12 @@ package com.dulo.core.testing;
 
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventQuery;
 import com.dulo.domain.audit.ChangeKind;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
-
-import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -42,18 +42,25 @@ public final class InMemoryChangeEvents implements ChangeEventRepository {
     }
 
     @Override
+    public boolean exists(final EntityType entityType, final String entityId) {
+        return !this.history(entityType, entityId).isEmpty();
+    }
+
+    @Override
     public List<ChangeEvent> find(
-            final ChangeEventQuery query, final @Nullable Long beforeSequence, final int limit) {
-        return this.events.stream()
-                .filter(e -> query.entityTypes().contains(e.entityType()))
-                .filter(e -> query.entityId() == null || query.entityId().equals(e.entityId()))
-                .filter(e -> query.actor() == null || query.actor().equals(e.actor()))
-                .filter(e -> query.from() == null || !e.at().isBefore(query.from()))
-                .filter(e -> query.to() == null || e.at().isBefore(query.to()))
-                .filter(e -> beforeSequence == null || e.sequence() < beforeSequence)
-                .sorted(Comparator.comparingLong(ChangeEvent::sequence).reversed())
-                .limit(limit)
-                .toList();
+            final ChangeEventQuery query, final PageRequest<ChangeSort> page) {
+        return Pages.read(
+                this.events.stream()
+                        .filter(e -> query.entityTypes().contains(e.entityType()))
+                        .filter(e ->
+                                query.entityId() == null || query.entityId().equals(e.entityId()))
+                        .filter(e -> query.actor() == null || query.actor().equals(e.actor()))
+                        .filter(e -> query.from() == null || !e.at().isBefore(query.from()))
+                        .filter(e -> query.to() == null || e.at().isBefore(query.to()))
+                        .toList(),
+                ChangeSort::position,
+                Comparator.comparingLong(Long::parseLong),
+                page);
     }
 
     /** All events, oldest first. */

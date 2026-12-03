@@ -3,10 +3,13 @@ package com.dulo.core.place.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
 import com.dulo.core.shared.port.in.HasLinksException;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.Genealogy;
+import com.dulo.core.testing.Requests;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
@@ -19,10 +22,12 @@ import com.dulo.domain.event.EventType;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
@@ -61,7 +66,11 @@ class PlaceServiceTest {
         assertThat(renamed.enclosedBy()).isNull();
         assertThat(renamed.version()).isEqualTo(town.version() + 1);
 
-        final List<ChangeEvent> history = this.service.placeHistory(this.editor, town.id());
+        final List<ChangeEvent> history =
+                this.service
+                        .placeHistory(
+                                this.editor, town.id(), HistoryFilter.all(), Requests.WHOLE_HISTORY)
+                        .items();
         assertThat(history)
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.CHANGED);
@@ -69,7 +78,16 @@ class PlaceServiceTest {
                 .containsExactly(
                         new FieldChange("name", "Dorf", "Neudorf"),
                         new FieldChange("enclosedBy", county.id().toString(), null));
-        assertThat(this.service.placeHistory(this.editor, county.id()).getFirst().changes())
+        assertThat(
+                        this.service
+                                .placeHistory(
+                                        this.editor,
+                                        county.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items()
+                                .getFirst()
+                                .changes())
                 .contains(
                         new FieldChange(
                                 "coordinates", null, Map.of("latitude", 48.2, "longitude", 11.5)));
@@ -81,18 +99,38 @@ class PlaceServiceTest {
             this.service.createPlace(this.editor, content(name, null));
         }
 
-        final CursorPage<Place> first = this.service.places(this.editor, null, null, 2);
-        final CursorPage<Place> second = this.service.places(this.editor, null, first.next(), 2);
+        final CursorPage<Place> first =
+                this.service.places(
+                        this.editor, null, PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 2));
+        final CursorPage<Place> second =
+                this.service.places(
+                        this.editor,
+                        null,
+                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 2));
 
         assertThat(first.items()).extracting(Place::name).containsExactly("Aachen", "Bergen");
         assertThat(second.items()).extracting(Place::name).containsExactly("Berlin", "Celle");
         assertThat(second.next()).isNull();
-        assertThat(this.service.places(this.editor, " BER ", null, 50).items())
+        assertThat(
+                        this.service
+                                .places(
+                                        this.editor,
+                                        " BER ",
+                                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                                .items())
                 .extracting(Place::name)
                 .containsExactly("Bergen", "Berlin");
-        assertThatThrownBy(() -> this.service.places(this.editor, null, "nonsense!", 50))
+        assertThatThrownBy(() ->
+                        this.service.places(
+                                this.editor,
+                                null,
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, "nonsense!", 50)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> this.service.places(this.editor, "x".repeat(101), null, 50))
+        assertThatThrownBy(() ->
+                        this.service.places(
+                                this.editor,
+                                "x".repeat(101),
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -139,7 +177,14 @@ class PlaceServiceTest {
         assertThat(last.get(0).correlationId()).isEqualTo(last.get(1).correlationId());
         assertThat(last.get(1).removedLinks()).isEqualTo(links);
         // The history outlives the place.
-        assertThat(this.service.placeHistory(this.editor, county.id()))
+        assertThat(
+                        this.service
+                                .placeHistory(
+                                        this.editor,
+                                        county.id(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.DELETED);
         assertThatThrownBy(() -> this.service.place(this.editor, county.id()))
@@ -167,7 +212,14 @@ class PlaceServiceTest {
                 .isInstanceOf(ConcurrentModificationException.class);
         assertThatThrownBy(() -> this.service.place(this.editor, PlaceId.newId()))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> this.service.placeHistory(this.editor, PlaceId.newId()))
+        assertThatThrownBy(() ->
+                        this.service
+                                .placeHistory(
+                                        this.editor,
+                                        PlaceId.newId(),
+                                        HistoryFilter.all(),
+                                        Requests.WHOLE_HISTORY)
+                                .items())
                 .isInstanceOf(NotFoundException.class);
     }
 

@@ -1,15 +1,12 @@
 package com.dulo.core.access.port.out;
 
-import com.dulo.domain.shared.PagePosition;
-import com.dulo.domain.shared.SortOrder;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserQuery;
 import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -18,19 +15,8 @@ import java.util.Optional;
 /** Stores the users of this instance. */
 public interface UserRepository {
 
-    /**
-     * The matching users, sorted, and then by id in the same order.
-     *
-     * @param after only users after this position: the {@link UserSort#sortKey sort key} and the id
-     *     of the last user of the previous page
-     * @param limit the most users to return
-     */
-    List<User> find(
-            UserQuery query,
-            UserSort sort,
-            SortOrder order,
-            @Nullable PagePosition after,
-            int limit);
+    /** The matching users, in the page's order, read with its {@link PageRequest#readLimit()}. */
+    List<User> find(UserQuery query, PageRequest<UserSort> page);
 
     /** How many users match, per status; statuses without users may be missing. */
     Map<UserStatus, Long> countByStatus(UserQuery query);

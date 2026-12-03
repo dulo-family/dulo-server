@@ -1,6 +1,8 @@
 package com.dulo.core.audit.port.in;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.user.UserId;
@@ -17,17 +19,14 @@ import java.time.Instant;
 public interface QueryAuditLogUseCase {
 
     /**
-     * One page of the matching changes, newest first.
+     * One page of the matching changes.
      *
-     * @param after the cursor of the previous page, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor or limit, or {@code from} not before
-     *     {@code to}
+     * @throws IllegalArgumentException for {@code from} not before {@code to}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view the audit
      *     log, or filters by an administrative type without view access to {@code administration}
      */
     CursorPage<ChangeEvent> changes(
-            UserId caller, AuditFilter filter, @Nullable String after, int limit);
+            UserId caller, AuditFilter filter, PageRequest<ChangeSort> page);
 
     /**
      * Which changes to read. Null values don't filter.

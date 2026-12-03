@@ -111,8 +111,11 @@ forced values through `FeatureOverridesPort`.
   `/api/v1/admin/**`; CONTRIBUTING.md has the checklist for new endpoints.
 - `RequiredRecordComponentsConverter` marks every response record component as required unless
   it's `@Nullable`.
-- Lists that can grow are paged with a cursor: `?limit=&after=` → `{items, next}`
-  (`CursorPage`, `Cursors`, `PageResponse`).
+- Every list of objects is paged, filtered and sorted with a direction on the server:
+  `?q=&<filters>&sort=&order=&limit=&after=` → `{items, next}`. Use cases take a `PageRequest`
+  (`ListSort`, `SortOrder`, cursor position, limit); adapters read it with `Keyset.page`, and
+  controllers parse it with `ListParameters`. Lists are `asc` by default, change lists newest
+  first. Rules in CONTRIBUTING.md.
 - The spec's version is the API version (`OpenApiConfiguration.API_VERSION`), not the server
   version.
 

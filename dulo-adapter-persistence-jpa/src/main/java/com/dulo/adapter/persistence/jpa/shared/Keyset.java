@@ -1,7 +1,11 @@
 package com.dulo.adapter.persistence.jpa.shared;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.shared.PagePosition;
 import com.dulo.domain.shared.SortOrder;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 
 import org.jspecify.annotations.Nullable;
 
@@ -21,6 +25,8 @@ public final class Keyset {
 
     private final List<String> conditions = new ArrayList<>();
     private final Map<String, Object> parameters = new LinkedHashMap<>();
+    private String orderBy = "";
+    private int maxResults = Integer.MAX_VALUE;
 
     /** A {@code like} pattern that finds the text anywhere, with its wildcards escaped. */
     public static String containing(final String text) {
@@ -40,7 +46,7 @@ public final class Keyset {
     }
 
     /** The order by clause: the sort column, then the id, both in the given order. */
-    public static String orderBy(
+    private static String orderBy(
             final String sortColumn, final String idColumn, final SortOrder order) {
         final String direction = order == SortOrder.ASC ? "" : " desc";
         return " order by %s%s, %s%s".formatted(sortColumn, direction, idColumn, direction);
@@ -71,7 +77,7 @@ public final class Keyset {
      * @param sortValue turns the position's sort key into a value of the sort column
      * @param idColumn the JPQL path of the id, such as {@code u.id}
      */
-    public Keyset after(
+    private Keyset after(
             final @Nullable PagePosition position,
             final String sortColumn,
             final Function<String, Object> sortValue,
@@ -89,6 +95,51 @@ public final class Keyset {
                         sortValue.apply(position.sortKey()),
                         "afterId",
                         position.id().toString()));
+    }
+
+    /**
+     * Reads the page: only rows after its position, sorted by the column and then by id in its
+     * order, at most its {@link PageRequest#readLimit()}.
+     *
+     * @param sortColumn the JPQL path of the sort column, such as {@code u.lastSignIn}
+     * @param sortValue turns a sort key from a cursor into a value of the sort column
+     * @param idColumn the JPQL path of the id, such as {@code u.id}
+     * @throws IllegalArgumentException if the cursor's sort key isn't a value of the column
+     */
+    public Keyset page(
+            final PageRequest<?> page,
+            final String sortColumn,
+            final Function<String, Object> sortValue,
+            final String idColumn) {
+        this.after(
+                page.after(),
+                sortColumn,
+                key -> {
+                    try {
+                        return sortValue.apply(key);
+                    } catch (final RuntimeException e) {
+                        throw new IllegalArgumentException(
+                                "Invalid cursor; start again from the first page", e);
+                    }
+                },
+                idColumn,
+                page.order());
+        this.orderBy = orderBy(sortColumn, idColumn, page.order());
+        this.maxResults = page.readLimit();
+        return this;
+    }
+
+    /**
+     * Runs the query with the conditions, and the order and size of the {@link #page}.
+     *
+     * @param select the query without conditions, such as {@code select u from UserJpaEntity u}
+     */
+    public <E> List<E> list(
+            final EntityManager entityManager, final String select, final Class<E> type) {
+        final TypedQuery<E> query =
+                entityManager.createQuery(select + this.whereClause() + this.orderBy, type);
+        this.parameters.forEach(query::setParameter);
+        return query.setMaxResults(this.maxResults).getResultList();
     }
 
     /** The conditions, joined with {@code and}, as a where clause; empty for none. */

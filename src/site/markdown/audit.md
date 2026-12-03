@@ -158,6 +158,12 @@ The audit log, `GET /api/v1/audit`, needs view access to the `audit-log` feature
 tree settings and users also need view access to `administration`: without it they are left out,
 and filtering by them is refused. The log is read newest first, in pages.
 
+Each record also has its own history, such as `GET /api/v1/people/{id}/history`, which needs view
+access to the record's feature (`people`, `places`, `families` or `events`) instead of the audit
+log. It is there after the record was deleted, and answers 404 only for a record that never
+existed. A history is read in pages too, newest first unless `order=asc`, and can be filtered by
+`actor`, `from` and `to` like the log.
+
 ## Rules for contributors
 
 - **Every write records its changes,** in the same unit of work as the write, after the record is

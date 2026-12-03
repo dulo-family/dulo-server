@@ -2,6 +2,7 @@ package com.dulo.adapter.persistence.jpa.person;
 
 import com.dulo.adapter.persistence.jpa.shared.Keyset;
 import com.dulo.core.person.port.out.PersonRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.person.NameType;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
@@ -9,12 +10,8 @@ import com.dulo.domain.person.PersonName;
 import com.dulo.domain.person.PersonSort;
 import com.dulo.domain.person.Sex;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -80,31 +77,22 @@ public class PersonPersistenceAdapter implements PersonRepository {
     }
 
     @Override
-    public List<Person> find(
-            final @Nullable String search,
-            final PersonSort sort,
-            final @Nullable PagePosition after,
-            final int limit) {
-        final String sortColumn = sort == PersonSort.GIVEN ? "p.sortName" : "p.surnameSortName";
-        final Keyset keyset = new Keyset().after(after, sortColumn, "p.id");
-        if (search != null) {
+    public List<Person> find(final List<String> terms, final PageRequest<PersonSort> page) {
+        final Keyset keyset = new Keyset();
+        // Each word in any of the person's names.
+        for (int i = 0; i < terms.size(); i++) {
             keyset.where(
                     "exists (select 1 from PersonJpaEntity named join named.names n"
-                            + " where named = p and n.searchText like :search"
-                            + Keyset.escape()
-                            + ")",
-                    Map.of("search", Keyset.containing(search)));
+                            + " where named = p and n.searchText like :term%d%s)"
+                                    .formatted(i, Keyset.escape()),
+                    Map.of("term" + i, Keyset.containing(terms.get(i))));
         }
-        final TypedQuery<PersonJpaEntity> query =
-                this.entityManager.createQuery(
-                        "select p from PersonJpaEntity p"
-                                + keyset.whereClause()
-                                + " order by "
-                                + sortColumn
-                                + ", p.id",
-                        PersonJpaEntity.class);
-        keyset.parameters().forEach(query::setParameter);
-        return query.setMaxResults(limit).getResultList().stream()
+        final String sortColumn =
+                page.sort() == PersonSort.GIVEN ? "p.sortName" : "p.surnameSortName";
+        return keyset
+                .page(page, sortColumn, key -> key, "p.id")
+                .list(this.entityManager, "select p from PersonJpaEntity p", PersonJpaEntity.class)
+                .stream()
                 .map(PersonPersistenceAdapter::toDomain)
                 .toList();
     }

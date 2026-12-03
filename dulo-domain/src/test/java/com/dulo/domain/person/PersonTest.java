@@ -17,7 +17,7 @@ class PersonTest {
 
         assertThat(name.given()).isEqualTo("Anna Maria");
         assertThat(name.prefix()).isNull();
-        assertThat(name.searchText()).isEqualTo("anna maria annie müller jr.");
+        assertThat(name.searchText()).isEqualTo("anna maria annie muller jr.");
         assertThatThrownBy(() -> new PersonName(NameType.BIRTH, " ", null, "Dr.", null, "Bo"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> PersonName.of(NameType.BIRTH, "x".repeat(101), null))

@@ -1,10 +1,12 @@
 package com.dulo.core.person.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.recording.ChangeSet;
 import com.dulo.core.audit.recording.Replay;
+import com.dulo.core.audit.service.Histories;
 import com.dulo.core.event.port.out.EventRepository;
 import com.dulo.core.event.service.EventFields;
 import com.dulo.core.family.port.out.FamilyRepository;
@@ -12,15 +14,15 @@ import com.dulo.core.family.service.FamilyFields;
 import com.dulo.core.person.port.in.ManagePeopleUseCase;
 import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.shared.port.in.HasLinksException;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
 import com.dulo.core.shared.port.in.VersionRequiredException;
 import com.dulo.core.shared.port.out.UnitOfWork;
-import com.dulo.core.shared.service.Cursors;
 import com.dulo.core.shared.service.Relink;
-import com.dulo.core.shared.service.Searches;
 import com.dulo.domain.access.Access;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.Link;
 import com.dulo.domain.event.Event;
@@ -39,6 +41,7 @@ import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
 import com.dulo.domain.shared.PagePosition;
+import com.dulo.domain.shared.SearchText;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
@@ -90,18 +93,12 @@ public class PersonService implements ManagePeopleUseCase {
     public CursorPage<Person> people(
             final UserId caller,
             final @Nullable String search,
-            final PersonSort sort,
-            final @Nullable String after,
-            final int limit) {
-        CursorPage.checkLimit(limit);
-        final PagePosition position = Cursors.decodePosition(after);
-        final String normalized = Searches.normalize(search);
+            final PageRequest<PersonSort> page) {
+        final List<String> terms = SearchText.terms(search);
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.PEOPLE, Access.VIEW);
-            return Cursors.page(
-                    this.people.find(normalized, sort, position, limit + 1),
-                    limit,
-                    person -> position(person, sort));
+            return page.page(
+                    this.people.find(terms, page), person -> position(person, page.sort()));
         });
     }
 
@@ -248,14 +245,14 @@ public class PersonService implements ManagePeopleUseCase {
     }
 
     @Override
-    public List<ChangeEvent> personHistory(final UserId caller, final PersonId id) {
+    public CursorPage<ChangeEvent> personHistory(
+            final UserId caller,
+            final PersonId id,
+            final HistoryFilter filter,
+            final PageRequest<ChangeSort> page) {
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.PEOPLE, Access.VIEW);
-            final List<ChangeEvent> history = this.events.history(EntityType.PERSON, id.toString());
-            if (history.isEmpty()) {
-                throw new NotFoundException("Person", id);
-            }
-            return history;
+            return Histories.page(this.events, EntityType.PERSON, id, "Person", filter, page);
         });
     }
 

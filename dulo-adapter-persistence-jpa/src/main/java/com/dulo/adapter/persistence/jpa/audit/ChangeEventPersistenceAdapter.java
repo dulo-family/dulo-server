@@ -1,20 +1,19 @@
 package com.dulo.adapter.persistence.jpa.audit;
 
+import com.dulo.adapter.persistence.jpa.shared.Keyset;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeEventQuery;
 import com.dulo.domain.audit.ChangeKind;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.user.UserId;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
 
-import org.jspecify.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -78,42 +77,48 @@ public class ChangeEventPersistenceAdapter implements ChangeEventRepository {
                 .toList();
     }
 
+    @Override
+    public boolean exists(final EntityType entityType, final String entityId) {
+        return this.repository.existsByEntityTypeAndEntityId(entityType.key(), entityId);
+    }
+
     /** Builds the query from the filters that are set, so every database gets plain conditions. */
     @Override
     public List<ChangeEvent> find(
-            final ChangeEventQuery query, final @Nullable Long beforeSequence, final int limit) {
-        final List<String> conditions = new ArrayList<>();
-        final Map<String, Object> parameters = new LinkedHashMap<>();
-        conditions.add("e.entityType in :types");
-        parameters.put("types", query.entityTypes().stream().map(EntityType::key).toList());
-        if (query.entityId() != null) {
-            conditions.add("e.entityId = :entityId");
-            parameters.put("entityId", query.entityId());
+            final ChangeEventQuery query, final PageRequest<ChangeSort> page) {
+        final Keyset keyset =
+                new Keyset()
+                        .where(
+                                "e.entityType in :types",
+                                Map.of(
+                                        "types",
+                                        query.entityTypes().stream()
+                                                .map(EntityType::key)
+                                                .toList()));
+        final String entityId = query.entityId();
+        if (entityId != null) {
+            keyset.where("e.entityId = :entityId", Map.of("entityId", entityId));
         }
-        if (query.actor() != null) {
-            conditions.add("e.actorId = :actorId");
-            parameters.put("actorId", query.actor().toString());
+        final UserId actor = query.actor();
+        if (actor != null) {
+            keyset.where("e.actorId = :actorId", Map.of("actorId", actor.toString()));
         }
-        if (query.from() != null) {
-            conditions.add("e.occurredAt >= :from");
-            parameters.put("from", query.from());
+        final Instant from = query.from();
+        if (from != null) {
+            keyset.where("e.occurredAt >= :from", Map.of("from", from));
         }
-        if (query.to() != null) {
-            conditions.add("e.occurredAt < :to");
-            parameters.put("to", query.to());
+        final Instant to = query.to();
+        if (to != null) {
+            keyset.where("e.occurredAt < :to", Map.of("to", to));
         }
-        if (beforeSequence != null) {
-            conditions.add("e.sequence < :beforeSequence");
-            parameters.put("beforeSequence", beforeSequence);
-        }
-        final TypedQuery<ChangeEventJpaEntity> jpql =
-                this.entityManager.createQuery(
-                        "select e from ChangeEventJpaEntity e where "
-                                + String.join(" and ", conditions)
-                                + " order by e.sequence desc",
-                        ChangeEventJpaEntity.class);
-        parameters.forEach(jpql::setParameter);
-        return jpql.setMaxResults(limit).getResultList().stream()
+        // Sequences are unique, so the id never decides.
+        return keyset
+                .page(page, "e.sequence", Long::valueOf, "e.eventId")
+                .list(
+                        this.entityManager,
+                        "select e from ChangeEventJpaEntity e",
+                        ChangeEventJpaEntity.class)
+                .stream()
                 .map(ChangeEventPersistenceAdapter::toDomain)
                 .toList();
     }

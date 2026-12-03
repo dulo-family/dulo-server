@@ -1,6 +1,7 @@
 package com.dulo.domain.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,11 +30,22 @@ class SearchTextTest {
 
     @Test
     void sortableTextDropsLatinAccentsAndKeepsCyrillic() {
-        assertThat(SearchText.sortable("Ána Łukasz Straße")).isEqualTo("ana lukasz strasse");
+        assertThat(SearchText.sortable("Ána Łukasz Straße")).isEqualTo("ana lukasz strase");
         assertThat(SearchText.sortable("Йордан Ёлкин")).isEqualTo("йордан ёлкин");
         // Unicode puts the Bulgarian alphabet in order.
         assertThat(SearchText.sortable("Ъгъл")).isLessThan(SearchText.sortable("Юлия"));
         assertThat(SearchText.sortable("zora")).isLessThan(SearchText.sortable("Борис"));
+    }
+
+    @Test
+    void foldedAndSortableTextsStayInTheirColumns() {
+        // U+FDFA decomposes into 18 characters.
+        final String expanding = "\uFDFA".repeat(10);
+
+        assertThat(SearchText.fold(expanding)).hasSizeLessThanOrEqualTo(30);
+        assertThat(SearchText.fold("щ".repeat(100))).isEqualTo("sht".repeat(100));
+        assertThat(SearchText.sortable(expanding)).hasSize(10);
+        assertThat(SearchText.sortable("ßæ")).isEqualTo("sa");
     }
 
     @Test
@@ -55,5 +67,14 @@ class SearchTextTest {
         assertThat(SearchText.terms("  Петров  ivan petrov ")).containsExactly("petrov", "ivan");
         assertThat(SearchText.terms(" ")).isEmpty();
         assertThat(SearchText.terms(null)).isEmpty();
+    }
+
+    @Test
+    void searchesAreFoldedWordsAndShort() {
+        assertThat(SearchText.terms("  MÜller  Иван ")).containsExactly("muller", "ivan");
+        assertThat(SearchText.terms(" ")).isEmpty();
+        assertThat(SearchText.terms(null)).isEmpty();
+        assertThatThrownBy(() -> SearchText.terms("x".repeat(SearchText.MAX_SEARCH_LENGTH + 1)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

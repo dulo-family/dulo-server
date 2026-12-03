@@ -55,7 +55,7 @@
         "description" : "In pages, sorted, with how many users match per status. Empty parameters don't filter.",
         "operationId" : "users",
         "parameters" : [ {
-          "description" : "Only users whose display name or email contains every word, ignoring case and accents, and matching across Cyrillic and Latin letters: `ivan` finds `Иван` and `Iván`.",
+          "description" : "Only users whose display name or email contains every word of this text. Case and accents don't count, and Cyrillic and Latin letters match each other: `ivan` finds `Иван` and `Iván`. At most 100 characters.",
           "in" : "query",
           "name" : "q",
           "required" : false,
@@ -98,7 +98,7 @@
             "enum" : [ "first-sign-in", "name", "last-sign-in" ]
           }
         }, {
-          "description" : "`asc`: A to Z, oldest first; `desc`: the other way.",
+          "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
           "in" : "query",
           "name" : "order",
           "required" : false,
@@ -942,7 +942,7 @@
     },
     "/api/v1/events/{id}/history" : {
       "get" : {
-        "description" : "Every change to the event, oldest first, also after it was deleted.",
+        "description" : "Every change to the event, also after it was deleted. In pages, newest first unless `order=asc`.",
         "operationId" : "eventHistory",
         "parameters" : [ {
           "in" : "path",
@@ -951,20 +951,70 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Only changes by the user with this id.",
+          "in" : "query",
+          "name" : "actor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only changes at or after this time (ISO 8601).",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Only changes before this time (ISO 8601).",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "`desc` (the default): newest first. `asc`: oldest first.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Page size, 1 to 200.",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ChangeEvent"
-                  }
+                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
                 }
               }
             },
-            "description" : "The changes"
+            "description" : "One page of changes"
           },
           "400" : {
             "content" : {
@@ -1544,7 +1594,7 @@
     },
     "/api/v1/families/{id}/history" : {
       "get" : {
-        "description" : "Every change to the family, oldest first, also after it was deleted.",
+        "description" : "Every change to the family, also after it was deleted. In pages, newest first unless `order=asc`.",
         "operationId" : "familyHistory",
         "parameters" : [ {
           "in" : "path",
@@ -1553,20 +1603,70 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Only changes by the user with this id.",
+          "in" : "query",
+          "name" : "actor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only changes at or after this time (ISO 8601).",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Only changes before this time (ISO 8601).",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "`desc` (the default): newest first. `asc`: oldest first.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Page size, 1 to 200.",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ChangeEvent"
-                  }
+                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
                 }
               }
             },
-            "description" : "The changes"
+            "description" : "One page of changes"
           },
           "400" : {
             "content" : {
@@ -1794,7 +1894,7 @@
         "description" : "Sorted by the primary name, by default given name, then surname; people without a name come first. In pages.",
         "operationId" : "people",
         "parameters" : [ {
-          "description" : "Only people with a name that contains this text, ignoring case. All names and all their parts count.",
+          "description" : "Only people whose names contain every word of this text. All names and all their parts count. Case and accents don't count, and Cyrillic and Latin letters match each other: `ivan` finds `Иван` and `Iván`. At most 100 characters.",
           "in" : "query",
           "name" : "q",
           "required" : false,
@@ -1802,7 +1902,7 @@
             "type" : [ "string", "null" ]
           }
         }, {
-          "description" : "`given`: given name, then surname. `surname`: surname, then given name. A cursor only reads on in the order it was made for.",
+          "description" : "`given`: given name, then surname. `surname`: surname, then given name. Accents don't count, and Cyrillic names come after Latin ones.",
           "in" : "query",
           "name" : "sort",
           "required" : false,
@@ -1811,7 +1911,16 @@
             "enum" : [ "given", "surname" ]
           }
         }, {
-          "description" : "The `next` cursor of the previous page; leave it out for the first page.",
+          "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
           "in" : "query",
           "name" : "after",
           "required" : false,
@@ -1848,7 +1957,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1914,7 +2023,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1975,7 +2084,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2072,7 +2181,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2158,7 +2267,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2210,7 +2319,7 @@
     },
     "/api/v1/people/{id}/history" : {
       "get" : {
-        "description" : "Every change to the person, oldest first, also after they were deleted.",
+        "description" : "Every change to the person, also after they were deleted. In pages, newest first unless `order=asc`.",
         "operationId" : "personHistory",
         "parameters" : [ {
           "in" : "path",
@@ -2219,20 +2328,70 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Only changes by the user with this id.",
+          "in" : "query",
+          "name" : "actor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only changes at or after this time (ISO 8601).",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Only changes before this time (ISO 8601).",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "`desc` (the default): newest first. `asc`: oldest first.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Page size, 1 to 200.",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ChangeEvent"
-                  }
+                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
                 }
               }
             },
-            "description" : "The changes"
+            "description" : "One page of changes"
           },
           "400" : {
             "content" : {
@@ -2242,7 +2401,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2339,7 +2498,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, search, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2401,10 +2560,10 @@
     },
     "/api/v1/places" : {
       "get" : {
-        "description" : "Sorted by name, in pages.",
+        "description" : "Sorted by name, in pages. Accents don't count, and Cyrillic names come after Latin ones.",
         "operationId" : "places",
         "parameters" : [ {
-          "description" : "Only places whose name contains this text, ignoring case.",
+          "description" : "Only places whose name contains every word of this text. Case and accents don't count, and Cyrillic and Latin letters match each other: `ivan` finds `Иван` and `Iván`. At most 100 characters.",
           "in" : "query",
           "name" : "q",
           "required" : false,
@@ -2412,7 +2571,16 @@
             "type" : [ "string", "null" ]
           }
         }, {
-          "description" : "The `next` cursor of the previous page; leave it out for the first page.",
+          "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
           "in" : "query",
           "name" : "after",
           "required" : false,
@@ -2449,7 +2617,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2516,7 +2684,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2577,7 +2745,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2674,7 +2842,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2760,7 +2928,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2812,7 +2980,7 @@
     },
     "/api/v1/places/{id}/history" : {
       "get" : {
-        "description" : "Every change to the place, oldest first, also after it was deleted.",
+        "description" : "Every change to the place, also after it was deleted. In pages, newest first unless `order=asc`.",
         "operationId" : "placeHistory",
         "parameters" : [ {
           "in" : "path",
@@ -2821,20 +2989,70 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Only changes by the user with this id.",
+          "in" : "query",
+          "name" : "actor",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only changes at or after this time (ISO 8601).",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Only changes before this time (ISO 8601).",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "`desc` (the default): newest first. `asc`: oldest first.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Page size, 1 to 200.",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ChangeEvent"
-                  }
+                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
                 }
               }
             },
-            "description" : "The changes"
+            "description" : "One page of changes"
           },
           "400" : {
             "content" : {
@@ -2844,7 +3062,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2941,7 +3159,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {

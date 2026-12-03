@@ -1,11 +1,12 @@
 package com.dulo.domain.person;
 
 import com.dulo.domain.shared.Keys;
+import com.dulo.domain.shared.ListSort;
 
 import java.util.Optional;
 
 /** How lists of people are sorted: by the parts of their primary name. */
-public enum PersonSort {
+public enum PersonSort implements ListSort {
     /** Given name, then surname. */
     GIVEN,
     /** Surname, then given name. */
@@ -18,6 +19,7 @@ public enum PersonSort {
     }
 
     /** Stable external name, e.g. {@code given}. */
+    @Override
     public String key() {
         return Keys.key(this);
     }

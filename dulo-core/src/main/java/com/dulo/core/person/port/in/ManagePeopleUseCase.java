@@ -1,7 +1,10 @@
 package com.dulo.core.person.port.in;
 
+import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.PersonName;
@@ -23,19 +26,14 @@ public interface ManagePeopleUseCase {
     /**
      * One page of people, sorted by their primary name. Needs view access.
      *
-     * @param search only people with a name that contains this text, ignoring case; null for all
-     * @param sort the order; a cursor reads the next page only in the order it was made for
-     * @param after the cursor of the previous page, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor, limit or search
+     * @param search words that the person's names must all contain, ignoring case and accents, and
+     *     matching across Cyrillic and Latin letters; each word may be in any of the names. Null
+     *     for all.
+     * @throws IllegalArgumentException for a search longer than {@link
+     *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view people
      */
-    CursorPage<Person> people(
-            UserId caller,
-            @Nullable String search,
-            PersonSort sort,
-            @Nullable String after,
-            int limit);
+    CursorPage<Person> people(UserId caller, @Nullable String search, PageRequest<PersonSort> page);
 
     /**
      * Needs view access.
@@ -93,11 +91,12 @@ public interface ManagePeopleUseCase {
             boolean confirmed);
 
     /**
-     * Every change to the person, oldest first, also after they were deleted. Needs view access.
+     * One page of the changes to the person, also after they were deleted. Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the person never existed
      */
-    List<ChangeEvent> personHistory(UserId caller, PersonId id);
+    CursorPage<ChangeEvent> personHistory(
+            UserId caller, PersonId id, HistoryFilter filter, PageRequest<ChangeSort> page);
 
     /**
      * Everything about a person that users set.

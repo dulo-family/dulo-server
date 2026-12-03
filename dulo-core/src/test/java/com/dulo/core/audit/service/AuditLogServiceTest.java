@@ -7,6 +7,7 @@ import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.UserFields;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
 import com.dulo.core.audit.recording.ChangeSet;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.DirectUnitOfWork;
 import com.dulo.core.testing.InMemoryChangeEvents;
 import com.dulo.core.testing.InMemoryTrees;
@@ -16,10 +17,12 @@ import com.dulo.core.tree.service.TreeFields;
 import com.dulo.domain.access.AccessDeniedException;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.audit.ChangeEvent;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
 import com.dulo.domain.shared.CursorPage;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.tree.TreeSettings;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
@@ -70,18 +73,34 @@ class AuditLogServiceTest {
         this.recordSomeChanges();
 
         final CursorPage<ChangeEvent> first =
-                this.service.changes(this.admin, AuditFilter.all(), null, 2);
+                this.service.changes(
+                        this.admin,
+                        AuditFilter.all(),
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 2));
         final CursorPage<ChangeEvent> second =
-                this.service.changes(this.admin, AuditFilter.all(), first.next(), 2);
+                this.service.changes(
+                        this.admin,
+                        AuditFilter.all(),
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, first.next(), 2));
         final CursorPage<ChangeEvent> last =
-                this.service.changes(this.admin, AuditFilter.all(), second.next(), 2);
+                this.service.changes(
+                        this.admin,
+                        AuditFilter.all(),
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, second.next(), 2));
 
         assertThat(first.items()).extracting(ChangeEvent::sequence).containsExactly(5L, 4L);
         assertThat(second.items()).extracting(ChangeEvent::sequence).containsExactly(3L, 2L);
         assertThat(last.items()).extracting(ChangeEvent::sequence).containsExactly(1L);
         assertThat(last.next()).isNull();
         // A page that is exactly full has no next page either.
-        assertThat(this.service.changes(this.admin, AuditFilter.all(), null, 5).next()).isNull();
+        assertThat(
+                        this.service
+                                .changes(
+                                        this.admin,
+                                        AuditFilter.all(),
+                                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 5))
+                                .next())
+                .isNull();
     }
 
     @Test
@@ -106,21 +125,25 @@ class AuditLogServiceTest {
         this.recordSomeChanges();
 
         // The editor may view the audit log, but not the administration.
-        assertThat(this.service.changes(this.editor, AuditFilter.all(), null, 50).items())
+        assertThat(
+                        this.service
+                                .changes(
+                                        this.editor,
+                                        AuditFilter.all(),
+                                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50))
+                                .items())
                 .isEmpty();
         assertThatThrownBy(() ->
                         this.service.changes(
                                 this.editor,
                                 new AuditFilter(EntityType.TREE, null, null, null, null),
-                                null,
-                                50))
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(
                         this.service.changes(
                                 this.editor,
                                 new AuditFilter(EntityType.PERSON, null, null, null, null),
-                                null,
-                                50))
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50)))
                 .extracting(CursorPage::items)
                 .isEqualTo(List.of());
     }
@@ -129,15 +152,32 @@ class AuditLogServiceTest {
     void needsTheAuditLogFeatureAValidCursorAndLimit() {
         final UserId viewer = this.users.save(Users.user(UserStatus.ACTIVE, Role.VIEWER)).id();
 
-        assertThatThrownBy(() -> this.service.changes(viewer, AuditFilter.all(), null, 50))
+        assertThatThrownBy(() ->
+                        this.service.changes(
+                                viewer,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50)))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> this.service.changes(this.admin, AuditFilter.all(), "x!", 50))
+        assertThatThrownBy(() ->
+                        this.service.changes(
+                                this.admin,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, "x!", 50)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> this.service.changes(this.admin, AuditFilter.all(), null, 0))
+        assertThatThrownBy(() ->
+                        this.service.changes(
+                                this.admin,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 0)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     private List<ChangeEvent> page(final AuditFilter filter) {
-        return this.service.changes(this.admin, filter, null, 50).items();
+        return this.service
+                .changes(
+                        this.admin,
+                        filter,
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50))
+                .items();
     }
 }

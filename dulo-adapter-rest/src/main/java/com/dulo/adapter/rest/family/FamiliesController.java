@@ -1,12 +1,15 @@
 package com.dulo.adapter.rest.family;
 
 import com.dulo.adapter.rest.audit.ChangeEventResponse;
+import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
+import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.person.PersonId;
@@ -39,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.security.Principal;
-import java.util.List;
+import java.time.Instant;
 
 @Tag(
         name = "Families",
@@ -366,8 +369,17 @@ class FamiliesController {
 
     @Operation(
             summary = "Get a family's history",
-            description = "Every change to the family, oldest first, also after it was deleted.")
-    @ApiResponse(responseCode = "200", description = "The changes")
+            description =
+                    "Every change to the family, also after it was deleted. In pages, newest first"
+                            + " unless `order=asc`.")
+    @ApiResponse(responseCode = "200", description = "One page of changes")
+    @ApiResponse(
+            responseCode = "400",
+            description = HistoryParameters.BAD_REQUEST_DESCRIPTION,
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(
             responseCode = "404",
             description =
@@ -377,10 +389,35 @@ class FamiliesController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}/history", produces = MediaType.APPLICATION_JSON_VALUE)
-    List<ChangeEventResponse> familyHistory(
-            final Principal principal, @PathVariable final String id) {
-        return this.families.familyHistory(Callers.id(principal), FamilyId.parse(id)).stream()
-                .map(ChangeEventResponse::from)
-                .toList();
+    PageResponse<ChangeEventResponse> familyHistory(
+            final Principal principal,
+            @PathVariable final String id,
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable String actor,
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable Instant from,
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable Instant to,
+            @Parameter(
+                            description = HistoryParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
+                    final @Nullable String after,
+            @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
+                    @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
+                    final int limit) {
+        return PageResponse.from(
+                this.families.familyHistory(
+                        Callers.id(principal),
+                        FamilyId.parse(id),
+                        HistoryParameters.filter(actor, from, to),
+                        ListParameters.page(ChangeSort.TIME, order, after, limit)),
+                ChangeEventResponse::from);
     }
 }

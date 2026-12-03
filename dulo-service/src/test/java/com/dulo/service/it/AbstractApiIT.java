@@ -9,6 +9,7 @@ import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.identity.port.in.ExternalSignIn;
 import com.dulo.core.identity.port.in.SignInUseCase;
 import com.dulo.core.identity.port.in.SigningKeyUseCase;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.out.UnitOfWork;
 import com.dulo.core.tree.port.out.TreeSettingsRepository;
 import com.dulo.domain.access.Role;
@@ -16,11 +17,13 @@ import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeEventQuery;
 import com.dulo.domain.audit.ChangeKind;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.FieldChange;
 import com.dulo.domain.audit.Link;
 import com.dulo.domain.identity.SigningKey;
 import com.dulo.domain.shared.ConcurrentModificationException;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.tree.TreeSettings;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
@@ -1139,6 +1142,25 @@ abstract class AbstractApiIT {
                                 .path("items"))
                 .isEmpty();
 
+        // Accents and alphabets don't count; desc reverses the order.
+        assertThat(
+                        JSON.readTree(
+                                        this.get(
+                                                        "/api/v1/places?q=%D0%BA%D1%80%D0%B5%20a%20"
+                                                                + token,
+                                                        admin)
+                                                .body())
+                                .path("items")
+                                .findValuesAsString("id"))
+                .containsExactly(countyId);
+        assertThat(
+                        JSON.readTree(
+                                        this.get("/api/v1/places?order=desc&q=" + token, admin)
+                                                .body())
+                                .path("items")
+                                .findValuesAsString("id"))
+                .containsExactly(townId, countyId);
+
         // Deleting the county needs confirmation, since the town lies in it.
         final String countyPath = "/api/v1/places/" + countyId;
         final HttpResponse<String> linked =
@@ -1162,7 +1184,9 @@ abstract class AbstractApiIT {
         assertThat(this.get(countyPath, admin).statusCode()).isEqualTo(404);
         assertThat(JSON.readTree(this.get(townPath, admin).body()).path("enclosedBy").isNull())
                 .isTrue();
-        final JsonNode history = JSON.readTree(this.get(countyPath + "/history", admin).body());
+        final JsonNode history =
+                JSON.readTree(this.get(countyPath + "/history?order=asc", admin).body())
+                        .path("items");
         assertThat(history.findValuesAsString("kind")).containsExactly("created", "deleted");
         assertThat(history.get(1).path("removedLinks").get(0).path("entityId").asString())
                 .isEqualTo(townId);
@@ -1228,6 +1252,51 @@ abstract class AbstractApiIT {
                                 .path("items"))
                 .hasSize(1);
 
+        // Every word must be in a name, ignoring accents and across alphabets.
+        final HttpResponse<String> ivan =
+                this.call(
+                        "POST",
+                        "/api/v1/people",
+                        admin,
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Иван\", \"surname\":"
+                                + " \"Петров"
+                                + token
+                                + "\"}], \"sex\": \"male\"}");
+        assertThat(ivan.statusCode()).as(ivan.body()).isEqualTo(201);
+        assertThat(
+                        JSON.readTree(
+                                        this.get(
+                                                        "/api/v1/people?q=IV%C3%81N%20petrov"
+                                                                + token,
+                                                        admin)
+                                                .body())
+                                .path("items")
+                                .findValuesAsString("given"))
+                .containsExactly("Иван");
+        assertThat(
+                        JSON.readTree(
+                                        this.get("/api/v1/people?q=annie%20zett" + token, admin)
+                                                .body())
+                                .path("items"))
+                .hasSize(1);
+
+        // Cyrillic names after Latin ones; desc the other way, and a cursor keeps its order.
+        final JsonNode descending =
+                JSON.readTree(
+                        this.get("/api/v1/people?order=desc&limit=2&q=" + token, admin).body());
+        assertThat(descending.path("items").findValuesAsString("given"))
+                .containsExactly("Иван", "Hans");
+        assertThat(
+                        this.get(
+                                        "/api/v1/people?q="
+                                                + token
+                                                + "&after="
+                                                + descending.path("next").asString(),
+                                        admin)
+                                .statusCode())
+                .isEqualTo(400);
+        assertThat(this.get("/api/v1/people?order=up", admin).statusCode()).isEqualTo(400);
+
         // Replacing drops what is left out.
         final HttpResponse<String> replaced =
                 this.call(
@@ -1262,9 +1331,67 @@ abstract class AbstractApiIT {
                                         replaced.headers().firstValue("ETag").orElseThrow())
                                 .statusCode())
                 .isEqualTo(204);
-        final JsonNode history = JSON.readTree(this.get(path + "/history", admin).body());
+        final JsonNode history =
+                JSON.readTree(this.get(path + "/history?order=asc", admin).body()).path("items");
         assertThat(history.findValuesAsString("kind"))
                 .containsExactly("created", "changed", "deleted");
+
+        // Histories come in pages, newest first, and filter by actor and time.
+        final JsonNode newest = JSON.readTree(this.get(path + "/history?limit=2", admin).body());
+        assertThat(newest.path("items").findValuesAsString("kind"))
+                .containsExactly("deleted", "changed");
+        assertThat(
+                        JSON.readTree(
+                                        this.get(
+                                                        path
+                                                                + "/history?limit=2&after="
+                                                                + newest.path("next").asString(),
+                                                        admin)
+                                                .body())
+                                .path("items")
+                                .findValuesAsString("kind"))
+                .containsExactly("created");
+        assertThat(
+                        this.get(
+                                        path
+                                                + "/history?order=asc&after="
+                                                + newest.path("next").asString(),
+                                        admin)
+                                .statusCode())
+                .isEqualTo(400);
+        final String actor = newest.path("items").get(0).path("actor").asString();
+        assertThat(
+                        JSON.readTree(this.get(path + "/history?actor=" + actor, admin).body())
+                                .path("items"))
+                .hasSize(3);
+        assertThat(
+                        JSON.readTree(
+                                        this.get(
+                                                        path
+                                                                + "/history?actor="
+                                                                + UUID.randomUUID()
+                                                                + "&to=2000-01-01T00:00:00Z",
+                                                        admin)
+                                                .body())
+                                .path("items"))
+                .isEmpty();
+        assertThat(
+                        this.get(
+                                        path
+                                                + "/history?from=2000-01-02T00:00:00Z"
+                                                + "&to=2000-01-01T00:00:00Z",
+                                        admin)
+                                .statusCode())
+                .isEqualTo(400);
+        assertThat(
+                        this.get(
+                                        "/api/v1/people/"
+                                                + UUID.randomUUID()
+                                                + "/history?actor="
+                                                + actor,
+                                        admin)
+                                .statusCode())
+                .isEqualTo(404);
         assertThat(
                         history.get(0)
                                 .path("changes")
@@ -1473,7 +1600,8 @@ abstract class AbstractApiIT {
                                 .statusCode())
                 .isEqualTo(204);
         assertThat(
-                        JSON.readTree(this.get(birthPath + "/history", admin).body())
+                        JSON.readTree(this.get(birthPath + "/history?order=asc", admin).body())
+                                .path("items")
                                 .findValuesAsString("kind"))
                 .containsExactly("created", "changed", "changed", "changed", "changed", "deleted");
     }
@@ -1519,7 +1647,8 @@ abstract class AbstractApiIT {
                                 .statusCode())
                 .isEqualTo(200);
         final String creation =
-                JSON.readTree(this.get(path + "/history", admin).body())
+                JSON.readTree(this.get(path + "/history?order=asc", admin).body())
+                        .path("items")
                         .get(0)
                         .path("id")
                         .asString();
@@ -1561,7 +1690,8 @@ abstract class AbstractApiIT {
         assertThat(participants.findValuesAsString("person")).containsExactly(child, mother);
         assertThat(participants.get(1).path("role").asString()).isEqualTo("witness");
         assertThat(
-                        JSON.readTree(this.get(path + "/history", admin).body())
+                        JSON.readTree(this.get(path + "/history?order=asc", admin).body())
+                                .path("items")
                                 .findValuesAsString("kind"))
                 .containsExactly("created", "changed", "restored", "deleted", "restored");
 
@@ -1596,7 +1726,8 @@ abstract class AbstractApiIT {
                 .isEqualTo(200);
 
         // The change must be one of the person's, and not a deletion.
-        final JsonNode history = JSON.readTree(this.get(path + "/history", admin).body());
+        final JsonNode history =
+                JSON.readTree(this.get(path + "/history?order=asc", admin).body()).path("items");
         final String deletion = history.get(3).path("id").asString();
         assertThat(
                         this.call(
@@ -1656,11 +1787,36 @@ abstract class AbstractApiIT {
         final ChangeEventQuery query =
                 new ChangeEventQuery(
                         Set.of(EntityType.PLACE), placeId, actor, at, at.plusMillis(1));
-        assertThat(unitOfWork.read(() -> changeEvents.find(query, null, 10)))
+        assertThat(
+                        unitOfWork.read(() ->
+                                changeEvents.find(
+                                        query,
+                                        new PageRequest<>(
+                                                ChangeSort.TIME, SortOrder.DESC, null, 10))))
                 .containsExactly(later, stored);
-        assertThat(unitOfWork.read(() -> changeEvents.find(query, later.sequence(), 10)))
+        assertThat(
+                        unitOfWork.read(() ->
+                                changeEvents.find(
+                                        query,
+                                        new PageRequest<>(
+                                                ChangeSort.TIME,
+                                                SortOrder.DESC,
+                                                ChangeSort.position(later),
+                                                10))))
                 .containsExactly(stored);
-        assertThat(unitOfWork.read(() -> changeEvents.find(query, null, 1))).containsExactly(later);
+        assertThat(
+                        unitOfWork.read(() ->
+                                changeEvents.find(
+                                        query,
+                                        new PageRequest<>(
+                                                ChangeSort.TIME,
+                                                SortOrder.ASC,
+                                                ChangeSort.position(stored),
+                                                10))))
+                .containsExactly(later);
+        assertThat(unitOfWork.read(() -> changeEvents.exists(EntityType.PLACE, placeId))).isTrue();
+        assertThat(unitOfWork.read(() -> changeEvents.exists(EntityType.PERSON, placeId)))
+                .isFalse();
         assertThatThrownBy(() -> unitOfWork.write(() -> changeEvents.append(stored)))
                 .isInstanceOf(IllegalArgumentException.class);
     }

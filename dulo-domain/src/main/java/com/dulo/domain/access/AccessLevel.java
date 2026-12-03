@@ -1,10 +1,11 @@
 package com.dulo.domain.access;
 
+import com.dulo.domain.shared.Keys;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Locale;
 import java.util.Optional;
 
 /** What a user may do, as one step: the highest of their roles, or none without roles. */
@@ -33,7 +34,7 @@ public enum AccessLevel {
 
     /** The level with the given {@link #key()}, ignoring case. */
     public static Optional<AccessLevel> fromKey(final String key) {
-        return Arrays.stream(values()).filter(l -> l.key().equalsIgnoreCase(key)).findFirst();
+        return Keys.fromKey(AccessLevel.class, key);
     }
 
     /** The role that gives this level; empty for {@link #NONE}. */
@@ -43,6 +44,6 @@ public enum AccessLevel {
 
     /** Stable external name, e.g. {@code editor}; the roles' keys, and {@code none}. */
     public String key() {
-        return this.name().toLowerCase(Locale.ROOT);
+        return Keys.key(this);
     }
 }

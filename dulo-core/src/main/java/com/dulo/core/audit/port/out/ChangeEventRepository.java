@@ -1,10 +1,10 @@
 package com.dulo.core.audit.port.out;
 
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventQuery;
+import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -18,14 +18,12 @@ public interface ChangeEventRepository {
      */
     ChangeEvent append(ChangeEvent event);
 
-    /** The events of one record, oldest first. */
+    /** All events of one record, oldest first: what replaying the record needs. */
     List<ChangeEvent> history(EntityType entityType, String entityId);
 
-    /**
-     * Matching events, newest first.
-     *
-     * @param beforeSequence only events with a lower sequence, or null to start with the newest
-     * @param limit the maximum number of events
-     */
-    List<ChangeEvent> find(ChangeEventQuery query, @Nullable Long beforeSequence, int limit);
+    /** Whether the record has any event, i.e. ever existed. */
+    boolean exists(EntityType entityType, String entityId);
+
+    /** Matching events, in the page's order, read with its {@link PageRequest#readLimit()}. */
+    List<ChangeEvent> find(ChangeEventQuery query, PageRequest<ChangeSort> page);
 }

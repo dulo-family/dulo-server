@@ -1,14 +1,13 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.person.port.out.PersonRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.PersonName;
 import com.dulo.domain.person.PersonSort;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.PagePosition;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,24 +26,20 @@ public final class InMemoryPeople implements PersonRepository {
     }
 
     @Override
-    public List<Person> find(
-            final @Nullable String search,
-            final PersonSort sort,
-            final @Nullable PagePosition after,
-            final int limit) {
-        return this.people.values().stream()
-                .filter(p ->
-                        search == null
-                                || p.names().stream()
-                                        .map(PersonName::searchText)
-                                        .anyMatch(text -> text.contains(search)))
-                .filter(p ->
-                        after == null || Pages.isAfter(p.sortName(sort), p.id().value(), after))
-                .sorted(
-                        Comparator.comparing((Person p) -> p.sortName(sort))
-                                .thenComparing(p -> p.id().toString()))
-                .limit(limit)
-                .toList();
+    public List<Person> find(final List<String> terms, final PageRequest<PersonSort> page) {
+        final PersonSort sort = page.sort();
+        return Pages.read(
+                this.people.values().stream()
+                        .filter(p ->
+                                terms.stream()
+                                        .allMatch(term ->
+                                                p.names().stream()
+                                                        .map(PersonName::searchText)
+                                                        .anyMatch(text -> text.contains(term))))
+                        .toList(),
+                p -> new PagePosition(p.sortName(sort), p.id().value()),
+                Comparator.naturalOrder(),
+                page);
     }
 
     @Override

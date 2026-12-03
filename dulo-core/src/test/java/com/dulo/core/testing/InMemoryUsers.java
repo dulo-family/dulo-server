@@ -1,6 +1,7 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.access.port.out.UserRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.PagePosition;
 import com.dulo.domain.shared.SortOrder;
@@ -10,8 +11,6 @@ import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserQuery;
 import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,28 +31,24 @@ public final class InMemoryUsers implements UserRepository {
      * test ids made in the same millisecond are in random order.
      */
     @Override
-    public List<User> find(
-            final UserQuery query,
-            final UserSort sort,
-            final SortOrder order,
-            final @Nullable PagePosition after,
-            final int limit) {
+    public List<User> find(final UserQuery query, final PageRequest<UserSort> page) {
         final List<User> sorted = new ArrayList<>(this.users.values());
-        switch (sort) {
+        switch (page.sort()) {
             case FIRST_SIGN_IN -> {}
             case NAME -> sorted.sort(Comparator.comparing(User::sortName));
             case LAST_SIGN_IN -> sorted.sort(Comparator.comparing(User::lastSignIn));
         }
-        if (order == SortOrder.DESC) {
+        if (page.order() == SortOrder.DESC) {
             Collections.reverse(sorted);
         }
+        final PagePosition after = page.after();
         final int start =
                 after == null
                         ? 0
                         : sorted.stream().map(u -> u.id().value()).toList().indexOf(after.id()) + 1;
         return sorted.subList(start, sorted.size()).stream()
                 .filter(query::matches)
-                .limit(limit)
+                .limit(page.readLimit())
                 .toList();
     }
 

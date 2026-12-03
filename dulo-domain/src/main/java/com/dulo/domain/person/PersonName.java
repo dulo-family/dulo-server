@@ -1,13 +1,11 @@
 package com.dulo.domain.person;
 
+import com.dulo.domain.shared.SearchText;
 import com.dulo.domain.shared.Texts;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.Objects;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * One of a person's names. Blank parts become null; a given name or a surname is required.
@@ -45,11 +43,8 @@ public record PersonName(
         return new PersonName(type, given, surname, null, null, null);
     }
 
-    /** All parts in lower case, separated by spaces: what a search looks in. */
+    /** All parts {@link SearchText#key folded} for searching: what a search looks in. */
     public String searchText() {
-        return Stream.of(prefix, given, nickname, surname, suffix)
-                .filter(Objects::nonNull)
-                .collect(Collectors.joining(" "))
-                .toLowerCase(Locale.ROOT);
+        return SearchText.key(prefix, given, nickname, surname, suffix);
     }
 }

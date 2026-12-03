@@ -2,17 +2,15 @@ package com.dulo.adapter.persistence.jpa.place;
 
 import com.dulo.adapter.persistence.jpa.shared.Keyset;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
-
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -57,22 +55,17 @@ public class PlacePersistenceAdapter implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(
-            final @Nullable String search, final @Nullable PagePosition after, final int limit) {
-        final Keyset keyset = new Keyset().after(after, "p.sortName", "p.id");
-        if (search != null) {
+    public List<Place> find(final List<String> terms, final PageRequest<PlaceSort> page) {
+        final Keyset keyset = new Keyset();
+        for (int i = 0; i < terms.size(); i++) {
             keyset.where(
-                    "p.sortName like :search" + Keyset.escape(),
-                    Map.of("search", Keyset.containing(search)));
+                    "p.searchKey like :term%d%s".formatted(i, Keyset.escape()),
+                    Map.of("term" + i, Keyset.containing(terms.get(i))));
         }
-        final TypedQuery<PlaceJpaEntity> query =
-                this.entityManager.createQuery(
-                        "select p from PlaceJpaEntity p"
-                                + keyset.whereClause()
-                                + " order by p.sortName, p.id",
-                        PlaceJpaEntity.class);
-        keyset.parameters().forEach(query::setParameter);
-        return query.setMaxResults(limit).getResultList().stream()
+        return keyset
+                .page(page, "p.sortName", key -> key, "p.id")
+                .list(this.entityManager, "select p from PlaceJpaEntity p", PlaceJpaEntity.class)
+                .stream()
                 .map(PlacePersistenceAdapter::toDomain)
                 .toList();
     }
@@ -102,6 +95,7 @@ public class PlacePersistenceAdapter implements PlaceRepository {
         final PlaceId enclosedBy = place.enclosedBy();
         entity.setName(place.name());
         entity.setSortName(place.sortName());
+        entity.setSearchKey(place.searchKey());
         entity.setType(place.type().key());
         entity.setCoordinates(
                 coordinates == null ? null : coordinates.latitude(),

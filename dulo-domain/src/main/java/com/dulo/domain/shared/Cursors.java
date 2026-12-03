@@ -1,7 +1,4 @@
-package com.dulo.core.shared.service;
-
-import com.dulo.domain.shared.CursorPage;
-import com.dulo.domain.shared.PagePosition;
+package com.dulo.domain.shared;
 
 import org.jspecify.annotations.Nullable;
 
