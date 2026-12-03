@@ -23,8 +23,20 @@ class SetupTokenTest {
 
         assertThat(first.generated()).isTrue();
         assertThat(second.generated()).isTrue();
-        // 32 random bytes, base64url without padding.
-        assertThat(first.token()).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(first.token()).isNotEqualTo(second.token());
+    }
+
+    @Test
+    void generatesOnlyLettersAndDigits() {
+        // Many tokens, so each of the 62 characters shows up and no other one slips through.
+        final SecureRandom random = new SecureRandom();
+        final StringBuilder all = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            final String token = new SetupToken(null, random).token();
+            assertThat(token).hasSize(43).matches("[A-Za-z0-9]+");
+            all.append(token);
+        }
+
+        assertThat(all.chars().distinct().count()).isEqualTo(62);
     }
 }
