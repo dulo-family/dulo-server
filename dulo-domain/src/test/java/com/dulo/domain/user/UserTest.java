@@ -29,6 +29,7 @@ class UserTest {
         assertThat(user.root()).isFalse();
         assertThat(user.claimRoles()).containsExactly(Role.VIEWER);
         assertThat(user.manualRoles()).isEmpty();
+        assertThat(user.firstSignIn()).isEqualTo(FIRST);
         assertThat(user.lastSignIn()).isEqualTo(FIRST);
     }
 
@@ -51,6 +52,7 @@ class UserTest {
         assertThat(user.claimRoles()).isEmpty();
         assertThat(user.manualRoles()).containsExactly(Role.EDITOR);
         assertThat(user.status()).isEqualTo(UserStatus.PENDING);
+        assertThat(user.firstSignIn()).isEqualTo(FIRST);
         assertThat(user.lastSignIn()).isEqualTo(LATER);
     }
 
@@ -87,6 +89,7 @@ class UserTest {
                                 false,
                                 Set.of(),
                                 Set.of(),
+                                null,
                                 FIRST,
                                 -1))
                 .isInstanceOf(IllegalArgumentException.class);

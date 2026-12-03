@@ -546,6 +546,9 @@ abstract class AbstractApiIT {
         final HttpResponse<String> read = this.get(path, admin);
         assertThat(read.statusCode()).isEqualTo(200);
         assertThat(JSON.readTree(read.body()).path("status").asString()).isEqualTo("pending");
+        assertThat(JSON.readTree(read.body()).path("firstSignIn").asString())
+                .isEqualTo(JSON.readTree(read.body()).path("lastSignIn").asString())
+                .isNotEmpty();
         final String etag = read.headers().firstValue("ETag").orElseThrow();
 
         final String approve = "{\"status\": \"active\", \"manualRoles\": [\"viewer\"]}";
@@ -1600,6 +1603,7 @@ abstract class AbstractApiIT {
         assertThat(user.status()).isEqualTo(UserStatus.ACTIVE);
         assertThat(user.claimRoles()).containsExactly(Role.ADMIN);
         assertThat(user.email()).isEqualTo("ada@example.com");
+        assertThat(user.firstSignIn()).isEqualTo(user.lastSignIn());
         assertThat(user.lastSignIn()).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
         assertThat(user.version()).isZero();
 
@@ -1618,6 +1622,8 @@ abstract class AbstractApiIT {
         assertThat(reloaded.manualRoles()).containsExactly(Role.EDITOR);
         assertThat(reloaded.email()).isNull();
         assertThat(reloaded.displayName()).isEqualTo("Ada L.");
+        // The first sign-in stays.
+        assertThat(reloaded.firstSignIn()).isEqualTo(user.firstSignIn());
         assertThatThrownBy(() -> unitOfWork.write(() -> users.save(changed)))
                 .isInstanceOf(ConcurrentModificationException.class);
     }

@@ -1,0 +1,38 @@
+# When each user first signed in, which is when they became a user. Existing users get the time of
+# their created entry in the change history; users from before the change history have none, so
+# their value stays null rather than a made-up date.
+databaseChangeLog:
+  - changeSet:
+      id: 0007-first-sign-in-column
+      author: dulo
+      dbms: "!sqlite"
+      changes:
+        - addColumn:
+            tableName: dulo_user
+            columns:
+              - column:
+                  name: first_sign_in
+                  type: datetime
+  # On SQLite, Liquibase's addColumn rebuilds the table, and dropping dulo_user would delete every
+  # user_role row through the cascading foreign key. SQLite adds a nullable column in place. TEXT is
+  # the type Liquibase gives datetime columns there.
+  - changeSet:
+      id: 0007-first-sign-in-column-sqlite
+      author: dulo
+      dbms: sqlite
+      changes:
+        - sql:
+            sql: ALTER TABLE dulo_user ADD COLUMN first_sign_in TEXT
+  - changeSet:
+      id: 0007-first-sign-in
+      author: dulo
+      changes:
+        - update:
+            tableName: dulo_user
+            columns:
+              - column:
+                  name: first_sign_in
+                  valueComputed: >-
+                    (SELECT MIN(e.occurred_at) FROM change_event e
+                    WHERE e.entity_type = 'user' AND e.entity_id = dulo_user.id
+                    AND e.kind = 'created')

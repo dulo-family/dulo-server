@@ -54,6 +54,10 @@ class UserJpaEntity {
     @SuppressWarnings("FieldMayBeFinal")
     private Set<UserRoleAssignment> roles = new HashSet<>();
 
+    /** Null for users from before the change history, whose first sign-in is unknown. */
+    @Column(name = "first_sign_in")
+    private @Nullable Instant firstSignIn;
+
     @Column(name = "last_sign_in", nullable = false)
     private @Nullable Instant lastSignIn;
 
@@ -125,6 +129,14 @@ class UserJpaEntity {
         // Changes the managed set in place, so Hibernate only writes the differences.
         this.roles.retainAll(roles);
         this.roles.addAll(roles);
+    }
+
+    @Nullable Instant getFirstSignIn() {
+        return firstSignIn;
+    }
+
+    void setFirstSignIn(final @Nullable Instant firstSignIn) {
+        this.firstSignIn = firstSignIn;
     }
 
     Instant getLastSignIn() {

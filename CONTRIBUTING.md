@@ -149,6 +149,11 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
 - Add a new changelog file in `dulo-adapter-persistence-jpa/src/main/resources/db/changelog/changes/`,
   numbered after the last one. Never change a changeset that was released: Liquibase refuses to
   start when a checksum differs.
+- On SQLite, Liquibase changes a table (`addColumn`, for example) by rebuilding it: it drops the
+  table and creates it again. The drop deletes the rows of tables whose foreign keys cascade, such
+  as `user_role` for `dulo_user`. Use plain SQL there, in a changeset with `dbms: sqlite` (SQLite
+  adds a nullable column in place), and the Liquibase change in one with `dbms: "!sqlite"`, as
+  `0007-first-sign-in.yaml` does.
 - `AbstractUpgradeIT` (in the same module) tests the upgrade users run when they update the server,
   on all four databases. It migrates an empty database to the changelog of the last release that
   changed the database (`src/test/resources/db/upgrade/released.yaml`), fills every table with

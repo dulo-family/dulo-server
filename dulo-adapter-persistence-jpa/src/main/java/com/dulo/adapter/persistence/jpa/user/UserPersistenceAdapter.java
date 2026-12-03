@@ -60,6 +60,7 @@ public class UserPersistenceAdapter implements UserRepository {
                 entity.isRoot(),
                 roles(entity, UserRoleAssignment.CLAIM),
                 roles(entity, UserRoleAssignment.MANUAL),
+                entity.getFirstSignIn(),
                 entity.getLastSignIn(),
                 entity.getVersion());
     }
@@ -111,6 +112,7 @@ public class UserPersistenceAdapter implements UserRepository {
         entity.setStatus(user.status().name().toLowerCase(Locale.ROOT));
         entity.setRoot(user.root());
         entity.setRoles(assignments(user));
+        entity.setFirstSignIn(user.firstSignIn());
         entity.setLastSignIn(user.lastSignIn());
         return toDomain(this.repository.saveAndFlush(entity));
     }

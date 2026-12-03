@@ -106,6 +106,9 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
   user's level by hand, but not lower it below what the provider gives.
 - Google sends no group claims, so Google users depend on the default role and on roles assigned
   by hand.
+- `GET /api/v1/admin/users` shows when each user first and last signed in (`firstSignIn`,
+  `lastSignIn`). The first sign-in is when someone became a user. It is `null` for users who
+  first signed in before the change history existed (before v0.3.0), because it is unknown.
 - Administrators approve, disable and reactivate users and assign roles with
   `PATCH /api/v1/admin/users/{id}`. Nobody can change their own status or the root user's.
 - Administrators delete users who wait for approval or
