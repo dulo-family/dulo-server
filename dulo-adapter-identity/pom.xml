@@ -91,28 +91,8 @@
 
     <!-- Test dependencies -->
     <dependency>
-      <groupId>org.assertj</groupId>
-      <artifactId>assertj-core</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-api</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-engine</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-params</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.platform</groupId>
-      <artifactId>junit-platform-launcher</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -131,11 +111,9 @@
           <configuration>
             <!--
               Used without a compile-time reference, so the bytecode analysis cannot see them:
-              starters (auto-configuration) and test engines.
+              starters (auto-configuration).
             -->
-            <ignoredUnusedDeclaredDependencies>
-              <dep>org.junit.jupiter:junit-jupiter-engine</dep>
-              <dep>org.junit.platform:junit-platform-launcher</dep>
+            <ignoredUnusedDeclaredDependencies combine.children="append">
               <dep>org.springframework.boot:spring-boot-starter-*</dep>
             </ignoredUnusedDeclaredDependencies>
             <!--

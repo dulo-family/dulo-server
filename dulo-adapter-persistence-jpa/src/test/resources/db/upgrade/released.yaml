@@ -1,0 +1,21 @@
+# The changelog of the last release that changed the database: v0.3.0 to v0.5.1 ship 0001 to 0005.
+# The upgrade test migrates a database to this, fills it with released.sql, then lets the server
+# migrate it to the current changelog.
+#
+# After a release that ships new changesets, the next pull request that adds a changeset includes
+# the released files here and extends released.sql to fill their tables. Released changesets never
+# change (Liquibase checks their checksums), so the files in src/main are the released ones.
+#
+# The paths match what Liquibase stores for the master changelog's includeAll, so the upgrade skips
+# these changesets.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/0001-tree-settings.yaml
+  - include:
+      file: db/changelog/changes/0002-access.yaml
+  - include:
+      file: db/changelog/changes/0003-audit.yaml
+  - include:
+      file: db/changelog/changes/0004-genealogy.yaml
+  - include:
+      file: db/changelog/changes/0005-families-events.yaml

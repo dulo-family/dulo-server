@@ -56,7 +56,9 @@ Hexagonal (onion) layout, one Maven module per layer. Packages are `com.dulo.<la
   Transactions go through the `UnitOfWork` port, not `@Transactional`.
 - `dulo-adapter-persistence-jpa`: implements the outbound ports with JPA, Hibernate and Liquibase.
   One adapter covers SQLite, PostgreSQL and MySQL/MariaDB. The changelogs are in
-  `src/main/resources/db/changelog/`. JPA entities never leave the adapter.
+  `src/main/resources/db/changelog/`. JPA entities never leave the adapter. `AbstractUpgradeIT`
+  upgrades a filled database from the last release's changelog on all four databases;
+  CONTRIBUTING.md ("Changing the database") says when to move it to a newer release.
 - `dulo-adapter-identity`: Spring Security. Dulo is a client of the upstream identity providers
   (`oauth2Login`), its own OAuth2 authorization server (public client `dulo-web`, PKCE, refresh
   tokens rotated, JWTs with `sub` = Dulo user id), and the resource server for `/api/**`. It gets
@@ -148,15 +150,15 @@ rest. The rules that are easy to get wrong:
   - versions, configuration and executions live only in `dependencyManagement` and
     `pluginManagement`;
   - keep a blank line between version properties, so a Dependabot bump changes one line;
-  - the root POM gives every module only JSpecify. A module's first test needs `assertj-core`,
-    `junit-jupiter-api`, `junit-jupiter-engine` and `junit-platform-launcher` in its own POM, with
-    the engine and the launcher in its `ignoredUnusedDeclaredDependencies`. Once every module has
-    the same test dependencies, move them and those ignore entries back to the root POM, and mark
-    the modules' own lists `combine.children="append"` so they don't replace the root's.
+  - the root POM gives every module JSpecify and the test dependencies they all use
+    (`assertj-core`, `junit-jupiter-api`, `junit-jupiter-engine`, `junit-platform-launcher`), with
+    the engine and the launcher in its `ignoredUnusedDeclaredDependencies`. Modules mark their own
+    lists `combine.children="append"` so they don't replace the root's. A dependency only some
+    modules use goes in their POMs.
 - **Plugin versions:** don't set a version for plugins the Spring Boot parent manages. Pin the
   others as properties.
 - **Runtime dependencies used in tests:** never make them test-scoped, because that drops them from
-  the JAR. Use the `ignoredNonTestScopedDependencies` list in `dulo-service/pom.xml` instead.
+  the JAR. Use the module's `ignoredNonTestScopedDependencies` list instead.
 
 ## CI and releases
 

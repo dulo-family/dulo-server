@@ -144,6 +144,23 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   null on the last page.
 - Add an integration test to `AbstractApiIT`, which runs on all four databases.
 
+## Changing the database
+
+- Add a new changelog file in `dulo-adapter-persistence-jpa/src/main/resources/db/changelog/changes/`,
+  numbered after the last one. Never change a changeset that was released: Liquibase refuses to
+  start when a checksum differs.
+- `AbstractUpgradeIT` (in the same module) tests the upgrade users run when they update the server,
+  on all four databases. It migrates an empty database to the changelog of the last release that
+  changed the database (`src/test/resources/db/upgrade/released.yaml`), fills every table with
+  `released.sql`, lets the adapter migrate it to the current changelog, and reads every record
+  back.
+- A change that moves or converts data needs checks there that the data arrived. A new column or
+  table needs nothing until its changeset is released.
+- After a release that shipped new changesets, the next pull request that adds a changeset first
+  moves the test to that release: include the released files in `released.yaml`, and fill their
+  tables in `released.sql`, with values as that release writes them. The test fails when a table
+  has no rows.
+
 ## Test coverage
 
 `./mvnw verify` writes a coverage report per module and one for all modules together, including
