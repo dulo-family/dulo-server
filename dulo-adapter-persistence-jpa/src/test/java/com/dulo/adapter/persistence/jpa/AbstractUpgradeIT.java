@@ -42,11 +42,14 @@ import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceType;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.tree.TreeId;
 import com.dulo.domain.tree.TreeSettings;
 import com.dulo.domain.user.ExternalIdentity;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
+import com.dulo.domain.user.UserQuery;
+import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
 
 import liquibase.integration.spring.SpringLiquibase;
@@ -246,7 +249,15 @@ abstract class AbstractUpgradeIT {
 
     @Test
     void keepsTheUsers() {
-        assertThat(this.read(() -> this.bean(UserRepository.class).findAll()))
+        assertThat(
+                        this.read(() ->
+                                this.bean(UserRepository.class)
+                                        .find(
+                                                UserQuery.all(),
+                                                UserSort.FIRST_SIGN_IN,
+                                                SortOrder.ASC,
+                                                null,
+                                                10)))
                 .containsExactly(
                         new User(
                                 IVAN_USER,
@@ -288,6 +299,41 @@ abstract class AbstractUpgradeIT {
                                 utc("2026-11-19T07:00:00Z"),
                                 utc("2026-11-23T10:45:00Z"),
                                 2));
+    }
+
+    @Test
+    void computesTheUsersSortNamesAndSearchKeys() {
+        final UserRepository users = this.bean(UserRepository.class);
+
+        // No name or email first, then Latin, then Cyrillic.
+        assertThat(
+                        this.read(() ->
+                                users.find(
+                                        UserQuery.all(), UserSort.NAME, SortOrder.ASC, null, 10)))
+                .extracting(User::id)
+                .containsExactly(userId(102), userId(103), IVAN_USER);
+
+        // Cyrillic in the name, Latin in the search.
+        assertThat(
+                        this.read(() ->
+                                users.find(
+                                        new UserQuery(List.of("petrov", "ivan@"), null, null, null),
+                                        UserSort.FIRST_SIGN_IN,
+                                        SortOrder.ASC,
+                                        null,
+                                        10)))
+                .extracting(User::id)
+                .containsExactly(IVAN_USER);
+        assertThat(
+                        this.read(() ->
+                                users.find(
+                                        new UserQuery(List.of("elena"), null, null, null),
+                                        UserSort.FIRST_SIGN_IN,
+                                        SortOrder.ASC,
+                                        null,
+                                        10)))
+                .extracting(User::id)
+                .containsExactly(userId(103));
     }
 
     @Test

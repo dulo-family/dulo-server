@@ -9,7 +9,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 record AdminUserResponse(
@@ -41,7 +40,7 @@ record AdminUserResponse(
                 user.externalIdentity().providerId(),
                 user.email(),
                 user.displayName(),
-                user.status().name().toLowerCase(Locale.ROOT),
+                user.status().key(),
                 user.root(),
                 keys(user.claimRoles()),
                 keys(user.manualRoles()),

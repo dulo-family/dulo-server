@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -84,16 +85,23 @@ public final class Cursors {
     /**
      * The position a cursor from {@link #page} holds.
      *
+     * @param list how the list is read, such as its sort and order, as {@link #page} got it. A
+     *     cursor of a list read another way is invalid: its position means nothing here.
      * @return the position, or null when there is no cursor
-     * @throws IllegalArgumentException if the cursor is not one of ours
+     * @throws IllegalArgumentException if the cursor is not one of ours, or of another list
      */
-    public static @Nullable PagePosition decodePosition(final @Nullable String cursor) {
-        final List<String> values = decode(cursor, 2);
+    public static @Nullable PagePosition decodePosition(
+            final @Nullable String cursor, final String... list) {
+        final List<String> values = decode(cursor, list.length + 2);
         if (values == null) {
             return null;
         }
+        if (!values.subList(0, list.length).equals(List.of(list))) {
+            throw invalid();
+        }
         try {
-            return new PagePosition(values.get(0), UUID.fromString(values.get(1)));
+            return new PagePosition(
+                    values.get(list.length), UUID.fromString(values.get(list.length + 1)));
         } catch (final IllegalArgumentException _) {
             throw invalid();
         }
@@ -105,15 +113,23 @@ public final class Cursors {
      * @param found the items, read with one more than the limit, which tells whether there is a
      *     next page
      * @param position where an item lies in the sort order
+     * @param list how the list is read, such as its sort and order; the cursor holds it, so that
+     *     {@link #decodePosition} rejects it for a list read another way
      */
     public static <T> CursorPage<T> page(
-            final List<T> found, final int limit, final Function<T, PagePosition> position) {
+            final List<T> found,
+            final int limit,
+            final Function<T, PagePosition> position,
+            final String... list) {
         if (found.size() <= limit) {
             return new CursorPage<>(found, null);
         }
         final List<T> page = found.subList(0, limit);
         final PagePosition last = position.apply(page.getLast());
-        return new CursorPage<>(page, encode(last.sortKey(), last.id().toString()));
+        final List<String> values = new ArrayList<>(List.of(list));
+        values.add(last.sortKey());
+        values.add(last.id().toString());
+        return new CursorPage<>(page, encode(values.toArray(String[]::new)));
     }
 
     private static IllegalArgumentException invalid() {

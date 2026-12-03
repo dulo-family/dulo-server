@@ -52,21 +52,99 @@
   "paths" : {
     "/api/v1/admin/users" : {
       "get" : {
-        "description" : "Oldest first.",
+        "description" : "In pages, sorted, with how many users match per status. Empty parameters don't filter.",
         "operationId" : "users",
+        "parameters" : [ {
+          "description" : "Only users whose display name or email contains every word, ignoring case and accents, and matching across Cyrillic and Latin letters: `ivan` finds `Иван` and `Iván`.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only users with this level: the highest of their roles, from the provider and assigned by hand, or `none`.",
+          "in" : "query",
+          "name" : "level",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "none", "viewer", "contributor", "editor", "admin" ]
+          }
+        }, {
+          "description" : "Only users who sign in with this identity provider.",
+          "in" : "query",
+          "name" : "provider",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only users with this status.",
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "pending", "active", "disabled" ]
+          }
+        }, {
+          "description" : "What to sort by: when the users first or last signed in, or the display name (the email without one). Users with the same value are sorted by when they first signed in, in the same order.",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "first-sign-in", "name", "last-sign-in" ]
+          }
+        }, {
+          "description" : "`asc`: A to Z, oldest first; `desc`: the other way.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Page size, 1 to 200.",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AdminUserResponse"
-                  }
+                  "$ref" : "#/components/schemas/UserPageResponse"
                 }
               }
             },
-            "description" : "The users"
+            "description" : "One page of users"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "An unknown level, status, sort or order, a search longer than 100 characters, an invalid limit, or a cursor that is invalid or comes from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -4261,6 +4339,44 @@
             "enum" : [ "active", "pending", "disabled" ]
           }
         }
+      },
+      "UserCounts" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "disabled" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "active", "disabled", "pending" ]
+      },
+      "UserPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "counts" : {
+            "$ref" : "#/components/schemas/UserCounts",
+            "description" : "How many users match every filter but `status`, per status. Without filters, the totals."
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserResponse"
+            }
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          }
+        },
+        "required" : [ "counts", "items" ]
       }
     },
     "securitySchemes" : {
