@@ -10,13 +10,14 @@
 
   <artifactId>dulo-core</artifactId>
   <name>Dulo Core</name>
-  <description>Use cases and ports. Depends only on dulo-domain, no framework dependencies.</description>
+  <description>Domain model, use cases and ports. Plain Java, no framework dependencies.</description>
 
   <dependencies>
-    <!-- Internal dependencies -->
+    <!-- Test dependencies -->
     <dependency>
-      <groupId>com.dulo</groupId>
-      <artifactId>dulo-domain</artifactId>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

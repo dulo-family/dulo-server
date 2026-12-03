@@ -169,8 +169,7 @@ The project follows a hexagonal architecture:
 
 | Module                         | Contents                                                                       |
 |--------------------------------|--------------------------------------------------------------------------------|
-| `dulo-domain`                  | Domain model. Plain Java; its only dependency is JSpecify (null annotations).  |
-| `dulo-core`                    | Use cases and ports. Depends only on `dulo-domain`.                            |
+| `dulo-core`                    | Domain model, use cases and ports. Plain Java, no framework dependencies.      |
 | `dulo-adapter-identity`        | OAuth2 authorization server, sign-in through identity providers, token checks. |
 | `dulo-adapter-persistence-jpa` | Database adapter: JPA and Liquibase for SQLite, PostgreSQL, MySQL and MariaDB. |
 | `dulo-adapter-rest`            | REST API adapter.                                                              |

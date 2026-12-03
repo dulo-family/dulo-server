@@ -117,8 +117,9 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   between version properties, so a Dependabot update changes one line.
 - Declare every dependency the code uses directly. `maven-dependency-plugin` fails the build on
   used but undeclared and on declared but unused dependencies.
-- Keep the architecture rules green (`ArchitectureTest`): `dulo-domain` and `dulo-core` must
-  not depend on frameworks, and adapters must not depend on each other.
+- Keep the architecture rules green (`ArchitectureTest`): the domain and the core must not
+  depend on frameworks, the domain must not use the core, and adapters must not depend on each
+  other.
 
 ## Adding an API endpoint
 
