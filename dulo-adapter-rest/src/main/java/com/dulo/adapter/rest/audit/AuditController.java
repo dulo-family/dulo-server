@@ -2,13 +2,12 @@ package com.dulo.adapter.rest.audit;
 
 import com.dulo.adapter.rest.caller.Callers;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
+import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
-import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
-import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -59,14 +58,15 @@ class AuditController {
     @Operation(
             summary = "List changes",
             description =
-                    "Newest first, in pages. Without administration access, changes to the tree"
-                            + " settings, roles and users are left out.")
+                    "Newest first unless `order=asc`, in pages. Without administration access,"
+                            + " changes to the tree settings, roles and users are left out.")
     @ApiResponse(responseCode = "200", description = "One page of changes")
     @ApiResponse(
             responseCode = "400",
             description =
-                    "An unknown entity type, an invalid cursor, limit or time range. The problem"
-                            + " type is `urn:dulo:problem:validation`.",
+                    "An unknown entity type or order, an invalid cursor, limit or time range, or a"
+                            + " cursor from another order. The problem type is"
+                            + " `urn:dulo:problem:validation`.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -110,7 +110,13 @@ class AuditController {
             @Parameter(description = HistoryParameters.TO_DESCRIPTION)
                     @RequestParam(required = false)
                     final @Nullable Instant to,
-            @Parameter(description = PageResponse.AFTER_DESCRIPTION) @RequestParam(required = false)
+            @Parameter(
+                            description = HistoryParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
@@ -126,7 +132,7 @@ class AuditController {
                 this.auditLog.changes(
                         Callers.id(principal),
                         filter,
-                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, after, limit)),
+                        ListParameters.page(ChangeSort.TIME, order, after, limit)),
                 ChangeEventResponse::from);
     }
 }

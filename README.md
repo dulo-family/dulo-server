@@ -112,14 +112,16 @@ The family tree has four kinds of records, each behind its feature:
 - **families** (`/api/v1/families`): up to two partners and their children.
 - **events** (`/api/v1/events`): births, marriages, burials and more, with a date as records give
   it (exact, about, before, after, between or estimated, to the year, month or day), a place, a
-  family and the people who took part. Lists are sorted by date.
+  family and the people who took part. Lists are sorted by date, undated events last
+  (`?sort=created` for the order they were added in).
 
 A change replaces the whole record (`PUT` with the version from the `ETag` in `If-Match`).
 Deleting a record that others still refer to, such as a person who is a partner in a family,
 fails with a `has-links` problem listing those references; repeat it with `?confirmed=true` to
-remove them too. Lists are read in pages (`?limit=&after=`). Every record has its history at
-`/{id}/history`, and `POST /{id}/restore` with `{"eventId": …}` brings it back to its state after
-one of those changes, also after a deletion, with the links the deletion removed.
+remove them too. Lists are read in pages (`?limit=&after=`), and `?order=desc` turns their order
+around. Every record has its history at `/{id}/history`, and `POST /{id}/restore` with
+`{"eventId": …}` brings it back to its state after one of those changes, also after a deletion,
+with the links the deletion removed.
 
 ### Audit history
 

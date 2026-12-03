@@ -1,11 +1,12 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.family.port.out.FamilyRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -28,20 +29,22 @@ public final class InMemoryFamilies implements FamilyRepository {
     }
 
     @Override
-    public List<Family> find(
-            final @Nullable PersonId member, final @Nullable PagePosition after, final int limit) {
-        return this.families.values().stream()
-                .filter(f -> member == null || f.members().contains(member))
-                .filter(f ->
-                        after == null || Pages.isAfter(f.id().toString(), f.id().value(), after))
-                .sorted(ORDER)
-                .limit(limit)
-                .toList();
+    public List<Family> find(final @Nullable PersonId member, final PageRequest<FamilySort> page) {
+        return Pages.read(
+                this.families.values().stream()
+                        .filter(f -> member == null || f.members().contains(member))
+                        .toList(),
+                FamilySort::position,
+                Comparator.naturalOrder(),
+                page);
     }
 
     @Override
     public List<Family> findWithMember(final PersonId member) {
-        return this.find(member, null, Integer.MAX_VALUE);
+        return this.families.values().stream()
+                .filter(f -> f.members().contains(member))
+                .sorted(ORDER)
+                .toList();
     }
 
     @Override

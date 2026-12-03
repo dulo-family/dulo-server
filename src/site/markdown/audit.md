@@ -156,7 +156,7 @@ sequenceDiagram
 
 The audit log, `GET /api/v1/audit`, needs view access to the `audit-log` feature. Changes to the
 tree settings and users also need view access to `administration`: without it they are left out,
-and filtering by them is refused. The log is read newest first, in pages.
+and filtering by them is refused. The log is read in pages, newest first unless `order=asc`.
 
 Each record also has its own history, such as `GET /api/v1/people/{id}/history`, which needs view
 access to the record's feature (`people`, `places`, `families` or `events`) instead of the audit

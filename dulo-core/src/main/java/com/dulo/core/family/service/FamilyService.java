@@ -29,13 +29,12 @@ import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
-import com.dulo.domain.shared.Cursors;
 import com.dulo.domain.shared.NotFoundException;
-import com.dulo.domain.shared.PagePosition;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
@@ -78,25 +77,14 @@ public class FamilyService implements ManageFamiliesUseCase {
         }
     }
 
-    /** Families are sorted by id, so the id is also the sort key. */
-    private static PagePosition position(final Family family) {
-        return new PagePosition(family.id().toString(), family.id().value());
-    }
-
     @Override
     public CursorPage<Family> families(
             final UserId caller,
             final @Nullable PersonId member,
-            final @Nullable String after,
-            final int limit) {
-        CursorPage.checkLimit(limit);
-        final PagePosition position = Cursors.decodePosition(after);
+            final PageRequest<FamilySort> page) {
         return this.unitOfWork.read(() -> {
             this.accessPolicy.require(caller, Feature.FAMILIES, Access.VIEW);
-            return Cursors.page(
-                    this.families.find(member, position, limit + 1),
-                    limit,
-                    FamilyService::position);
+            return page.page(this.families.find(member, page), FamilySort::position);
         });
     }
 

@@ -1,15 +1,16 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.event.port.out.EventRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
+import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.EventType;
 import com.dulo.domain.event.Participant;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** Keeps events in a map, sorted, filtered and versioned like the real adapter. */
 public final class InMemoryEvents implements EventRepository {
@@ -38,36 +40,37 @@ public final class InMemoryEvents implements EventRepository {
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
             final @Nullable EventType type,
-            final @Nullable PagePosition after,
-            final int limit) {
-        return this.events.values().stream()
-                .filter(e ->
-                        participant == null
-                                || e.participants().stream()
-                                        .map(Participant::person)
-                                        .anyMatch(participant::equals))
-                .filter(e -> place == null || place.equals(e.place()))
-                .filter(e -> family == null || family.equals(e.family()))
-                .filter(e -> type == null || type == e.type())
-                .filter(e -> after == null || Pages.isAfter(e.sortKey(), e.id().value(), after))
-                .sorted(ORDER)
-                .limit(limit)
-                .toList();
+            final PageRequest<EventSort> page) {
+        return Pages.read(
+                this.events.values().stream()
+                        .filter(e ->
+                                participant == null
+                                        || e.participants().stream()
+                                                .map(Participant::person)
+                                                .anyMatch(participant::equals))
+                        .filter(e -> place == null || place.equals(e.place()))
+                        .filter(e -> family == null || family.equals(e.family()))
+                        .filter(e -> type == null || type == e.type())
+                        .toList(),
+                e -> page.sort().position(e, page.order()),
+                Comparator.naturalOrder(),
+                page);
     }
 
     @Override
     public List<Event> findWithParticipant(final PersonId participant) {
-        return this.find(participant, null, null, null, null, Integer.MAX_VALUE);
+        return this.all(e ->
+                e.participants().stream().map(Participant::person).anyMatch(participant::equals));
     }
 
     @Override
     public List<Event> findAtPlace(final PlaceId place) {
-        return this.find(null, place, null, null, null, Integer.MAX_VALUE);
+        return this.all(e -> place.equals(e.place()));
     }
 
     @Override
     public List<Event> findOfFamily(final FamilyId family) {
-        return this.find(null, null, family, null, null, Integer.MAX_VALUE);
+        return this.all(e -> family.equals(e.family()));
     }
 
     @Override
@@ -101,5 +104,9 @@ public final class InMemoryEvents implements EventRepository {
                     "Event", event.id(), event.version(), stored == null ? -1 : stored.version());
         }
         this.events.remove(event.id());
+    }
+
+    private List<Event> all(final Predicate<Event> filter) {
+        return this.events.values().stream().filter(filter).sorted(ORDER).toList();
     }
 }

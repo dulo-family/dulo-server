@@ -57,12 +57,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Runs the full server against a real database: Liquibase migrations, the JPA adapter and the REST
@@ -1607,6 +1609,99 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void familiesEventsAndChangesAreSortedBothWays() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-sort-admin");
+        this.enableFeatures(admin, "people", "families", "events", "audit-log");
+        final String person =
+                this.createId(admin, "/api/v1/people", "{\"names\": [], \"sex\": \"female\"}");
+
+        // Families in the order they were added, which ids keep only to the millisecond.
+        final String familyJson =
+                "{\"partners\": [\""
+                        + person
+                        + "\"], \"relationshipType\": \"married\", \"children\": []}";
+        final List<String> families =
+                Stream.of(
+                                this.createId(admin, "/api/v1/families", familyJson),
+                                this.createId(admin, "/api/v1/families", familyJson))
+                        .sorted()
+                        .toList();
+        final String familiesPath = "/api/v1/families?member=" + person;
+        assertThat(this.ids(familiesPath, admin)).isEqualTo(families);
+        assertThat(this.ids(familiesPath + "&order=desc", admin)).isEqualTo(families.reversed());
+        final String newestFamily =
+                this.page(familiesPath + "&order=desc&limit=1", admin).path("next").asString();
+        assertThat(this.ids(familiesPath + "&order=desc&after=" + newestFamily, admin))
+                .containsExactly(families.getFirst());
+        assertThat(this.get(familiesPath + "&after=" + newestFamily, admin).statusCode())
+                .isEqualTo(400);
+
+        // Events by date, undated last in both orders, or in the order they were added.
+        final String late = this.createId(admin, "/api/v1/events", this.birthOf(person, "1920"));
+        final String undated = this.createId(admin, "/api/v1/events", this.birthOf(person, null));
+        final String early = this.createId(admin, "/api/v1/events", this.birthOf(person, "1890"));
+        final String eventsPath = "/api/v1/events?person=" + person;
+        assertThat(this.ids(eventsPath, admin)).containsExactly(early, late, undated);
+        final List<String> descending = new ArrayList<>();
+        String after = "";
+        do {
+            final JsonNode page =
+                    this.page(eventsPath + "&order=desc&limit=1&after=" + after, admin);
+            descending.addAll(page.path("items").findValuesAsString("id"));
+            after = page.path("next").isNull() ? "" : page.path("next").asString();
+        } while (!after.isEmpty());
+        assertThat(descending).containsExactly(late, early, undated);
+        final List<String> created = Stream.of(late, undated, early).sorted().toList();
+        assertThat(this.ids(eventsPath + "&sort=created", admin)).isEqualTo(created);
+        assertThat(this.ids(eventsPath + "&sort=created&order=desc", admin))
+                .isEqualTo(created.reversed());
+        final String byDate =
+                this.page(eventsPath + "&order=desc&limit=1", admin).path("next").asString();
+        for (final String invalid :
+                List.of(
+                        "&sort=created&order=desc&after=" + byDate,
+                        "&after=" + byDate,
+                        "&sort=place",
+                        "&order=up")) {
+            final HttpResponse<String> response = this.get(eventsPath + invalid, admin);
+            assertThat(response.statusCode()).as(invalid).isEqualTo(400);
+            assertThat(problemType(response)).isEqualTo("urn:dulo:problem:validation");
+        }
+
+        // The audit log, newest first unless asked otherwise.
+        assertThat(
+                        this.call(
+                                        "PUT",
+                                        "/api/v1/people/" + person,
+                                        admin,
+                                        "{\"names\": [], \"sex\": \"male\"}",
+                                        "If-Match",
+                                        "\"0\"")
+                                .statusCode())
+                .isEqualTo(200);
+        final String auditPath = "/api/v1/audit?entityType=person&entityId=" + person;
+        assertThat(this.page(auditPath, admin).path("items").findValuesAsString("kind"))
+                .containsExactly("changed", "created");
+        final JsonNode oldest = this.page(auditPath + "&order=asc&limit=1", admin);
+        assertThat(oldest.path("items").findValuesAsString("kind")).containsExactly("created");
+        assertThat(
+                        this.page(
+                                        auditPath
+                                                + "&order=asc&after="
+                                                + oldest.path("next").asString(),
+                                        admin)
+                                .path("items")
+                                .findValuesAsString("kind"))
+                .containsExactly("changed");
+        assertThat(
+                        this.get(auditPath + "&after=" + oldest.path("next").asString(), admin)
+                                .statusCode())
+                .isEqualTo(400);
+        assertThat(this.get(auditPath + "&order=up", admin).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void restoreLifecycle() throws Exception {
         this.completeSetupIfPending();
         final String admin = this.signInAsAdmin("it-restore-admin");
@@ -1915,6 +2010,20 @@ abstract class AbstractApiIT {
         final HttpResponse<String> created = this.call("POST", path, token, json);
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         return JSON.readTree(created.body()).path("id").asString();
+    }
+
+    /** A birth of the person, in the year or undated. */
+    private String birthOf(final String person, final @Nullable String year) {
+        return "{\"type\": \"birth\","
+                + Optional.ofNullable(year)
+                        .map(y ->
+                                " \"date\": {\"modifier\": \"exact\", \"start\": {\"year\": "
+                                        + y
+                                        + "}},")
+                        .orElse("")
+                + " \"participants\": [{\"person\": \""
+                + person
+                + "\", \"role\": \"principal\"}]}";
     }
 
     /** Switches exactly these features on, as an administrator. */

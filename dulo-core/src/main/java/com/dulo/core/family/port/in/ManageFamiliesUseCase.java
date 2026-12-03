@@ -8,6 +8,7 @@ import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.family.Child;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.family.RelationshipType;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.shared.CursorPage;
@@ -27,13 +28,10 @@ public interface ManageFamiliesUseCase {
      * One page of families, in the order they were created, to the millisecond. Needs view access.
      *
      * @param member only families with this person as a partner or child; null for all
-     * @param after the cursor of the previous page, or null for the first page
-     * @param limit the page size, see {@link CursorPage#checkLimit(int)}
-     * @throws IllegalArgumentException for an invalid cursor or limit
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view families
      */
     CursorPage<Family> families(
-            UserId caller, @Nullable PersonId member, @Nullable String after, int limit);
+            UserId caller, @Nullable PersonId member, PageRequest<FamilySort> page);
 
     /**
      * Needs view access.

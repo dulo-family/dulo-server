@@ -8,6 +8,7 @@ import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase.FamilyContent;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.shared.port.in.HasLinksException;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.core.testing.Requests;
 import com.dulo.domain.access.AccessDeniedException;
@@ -23,12 +24,14 @@ import com.dulo.domain.family.Child;
 import com.dulo.domain.family.ChildRelation;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.family.RelationshipType;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.Sex;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
 import org.junit.jupiter.api.Test;
@@ -111,12 +114,38 @@ class FamilyServiceTest {
                                                 "adopted"))));
 
         // Ids order families only to the millisecond, so either may come first.
-        final CursorPage<Family> first = this.service.families(this.editor, null, null, 1);
-        final CursorPage<Family> second = this.service.families(this.editor, null, first.next(), 1);
+        final CursorPage<Family> first =
+                this.service.families(
+                        this.editor,
+                        null,
+                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 1));
+        final CursorPage<Family> second =
+                this.service.families(
+                        this.editor,
+                        null,
+                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, first.next(), 1));
         assertThat(List.of(first.items().getFirst().id(), second.items().getFirst().id()))
                 .containsExactlyInAnyOrder(family.id(), other.id());
         assertThat(second.next()).isNull();
-        assertThat(this.service.families(this.editor, this.mother, null, 50).items())
+        assertThat(
+                        this.service
+                                .families(
+                                        this.editor,
+                                        null,
+                                        PageRequest.of(
+                                                FamilySort.CREATED, SortOrder.DESC, null, 50))
+                                .items())
+                .containsExactly(second.items().getFirst(), first.items().getFirst());
+        assertThatThrownBy(
+                        () -> PageRequest.of(FamilySort.CREATED, SortOrder.DESC, first.next(), 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(
+                        this.service
+                                .families(
+                                        this.editor,
+                                        this.mother,
+                                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 50))
+                                .items())
                 .extracting(Family::id)
                 .containsExactly(family.id());
     }

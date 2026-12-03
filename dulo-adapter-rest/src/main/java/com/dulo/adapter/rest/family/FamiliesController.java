@@ -12,6 +12,7 @@ import com.dulo.core.family.port.in.ManageFamiliesUseCase;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.person.PersonId;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,8 +56,8 @@ import java.time.Instant;
 @ApiResponse(
         responseCode = "400",
         description =
-                "An invalid id, body, cursor or limit. The problem type is"
-                        + " `urn:dulo:problem:validation`.",
+                "An invalid id, body, order, cursor or limit, or a cursor from another order. The"
+                        + " problem type is `urn:dulo:problem:validation`.",
         content =
                 @Content(
                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -89,7 +90,9 @@ class FamiliesController {
 
     @Operation(
             summary = "List families",
-            description = "In the order they were created, to the millisecond, in pages.")
+            description =
+                    "In the order they were created, to the millisecond, oldest first unless"
+                            + " `order=desc`. In pages.")
     @ApiResponse(responseCode = "200", description = "One page of families")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageResponse<FamilyResponse> families(
@@ -97,7 +100,13 @@ class FamiliesController {
             @Parameter(description = "Only families with this person as a partner or child.")
                     @RequestParam(required = false)
                     final @Nullable String member,
-            @Parameter(description = PageResponse.AFTER_DESCRIPTION) @RequestParam(required = false)
+            @Parameter(
+                            description = ListParameters.ORDER_DESCRIPTION,
+                            schema = @Schema(allowableValues = {"asc", "desc"}))
+                    @RequestParam(defaultValue = "asc")
+                    final String order,
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
+                    @RequestParam(required = false)
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
@@ -106,8 +115,7 @@ class FamiliesController {
                 this.families.families(
                         Callers.id(principal),
                         member == null ? null : PersonId.parse(member),
-                        after,
-                        limit),
+                        ListParameters.page(FamilySort.CREATED, order, after, limit)),
                 FamilyResponse::from);
     }
 

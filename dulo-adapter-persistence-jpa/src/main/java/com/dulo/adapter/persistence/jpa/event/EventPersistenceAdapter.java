@@ -2,11 +2,13 @@ package com.dulo.adapter.persistence.jpa.event;
 
 import com.dulo.adapter.persistence.jpa.shared.Keyset;
 import com.dulo.core.event.port.out.EventRepository;
+import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.date.DateModifier;
 import com.dulo.domain.date.GenealogicalDate;
 import com.dulo.domain.date.PartialDate;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
+import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.EventType;
 import com.dulo.domain.event.Participant;
 import com.dulo.domain.event.ParticipantRole;
@@ -14,10 +16,9 @@ import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.shared.ConcurrentModificationException;
-import com.dulo.domain.shared.PagePosition;
+import com.dulo.domain.shared.SortOrder;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
 
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +28,14 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public class EventPersistenceAdapter implements EventRepository {
+
+    /**
+     * The date sort key of descending order, which puts undated events last: the positions of
+     * {@link EventSort#position}.
+     */
+    private static final String DESCENDING_DATE =
+            "case when e.sortKey = '%s' then '%s' else e.sortKey end"
+                    .formatted(Event.UNDATED_SORT_KEY, EventSort.UNDATED_DESCENDING_SORT_KEY);
 
     private final EventJpaRepository repository;
     private final EntityManager entityManager;
@@ -108,20 +117,13 @@ public class EventPersistenceAdapter implements EventRepository {
                 entity.getVersion());
     }
 
-    @Override
-    public Optional<Event> find(final EventId id) {
-        return this.repository.findById(id.toString()).map(EventPersistenceAdapter::toDomain);
-    }
-
-    @Override
-    public List<Event> find(
+    /** The events that match the filters; null filters don't filter. */
+    private static Keyset matching(
             final @Nullable PersonId participant,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
-            final @Nullable EventType type,
-            final @Nullable PagePosition after,
-            final int limit) {
-        final Keyset keyset = new Keyset().after(after, "e.sortKey", "e.id");
+            final @Nullable EventType type) {
+        final Keyset keyset = new Keyset();
         if (participant != null) {
             keyset.where(
                     "exists (select 1 from EventJpaEntity withParticipant join"
@@ -138,31 +140,56 @@ public class EventPersistenceAdapter implements EventRepository {
         if (type != null) {
             keyset.where("e.type = :type", Map.of("type", type.key()));
         }
-        final TypedQuery<EventJpaEntity> query =
-                this.entityManager.createQuery(
-                        "select e from EventJpaEntity e"
-                                + keyset.whereClause()
-                                + " order by e.sortKey, e.id",
-                        EventJpaEntity.class);
-        keyset.parameters().forEach(query::setParameter);
-        return query.setMaxResults(limit).getResultList().stream()
-                .map(EventPersistenceAdapter::toDomain)
-                .toList();
+        return keyset;
+    }
+
+    /** The column a sort compares, in the order. */
+    private static String sortColumn(final EventSort sort, final SortOrder order) {
+        return switch (sort) {
+            case DATE -> order == SortOrder.DESC ? DESCENDING_DATE : "e.sortKey";
+            case CREATED -> "e.id";
+        };
+    }
+
+    /** All matching events, sorted by date, then by id. */
+    private static Keyset byDate(
+            final @Nullable PersonId participant,
+            final @Nullable PlaceId place,
+            final @Nullable FamilyId family) {
+        return matching(participant, place, family, null)
+                .sorted("e.sortKey", "e.id", SortOrder.ASC);
+    }
+
+    @Override
+    public Optional<Event> find(final EventId id) {
+        return this.repository.findById(id.toString()).map(EventPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<Event> find(
+            final @Nullable PersonId participant,
+            final @Nullable PlaceId place,
+            final @Nullable FamilyId family,
+            final @Nullable EventType type,
+            final PageRequest<EventSort> page) {
+        return this.list(
+                matching(participant, place, family, type)
+                        .page(page, sortColumn(page.sort(), page.order()), key -> key, "e.id"));
     }
 
     @Override
     public List<Event> findWithParticipant(final PersonId participant) {
-        return this.find(participant, null, null, null, null, Integer.MAX_VALUE);
+        return this.list(byDate(participant, null, null));
     }
 
     @Override
     public List<Event> findAtPlace(final PlaceId place) {
-        return this.find(null, place, null, null, null, Integer.MAX_VALUE);
+        return this.list(byDate(null, place, null));
     }
 
     @Override
     public List<Event> findOfFamily(final FamilyId family) {
-        return this.find(null, null, family, null, null, Integer.MAX_VALUE);
+        return this.list(byDate(null, null, family));
     }
 
     @Override
@@ -208,5 +235,13 @@ public class EventPersistenceAdapter implements EventRepository {
         checkVersion(event, entity.getVersion());
         this.repository.delete(entity);
         this.repository.flush();
+    }
+
+    private List<Event> list(final Keyset keyset) {
+        return keyset
+                .list(this.entityManager, "select e from EventJpaEntity e", EventJpaEntity.class)
+                .stream()
+                .map(EventPersistenceAdapter::toDomain)
+                .toList();
     }
 }

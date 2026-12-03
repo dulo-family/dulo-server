@@ -421,7 +421,7 @@
     },
     "/api/v1/audit" : {
       "get" : {
-        "description" : "Newest first, in pages. Without administration access, changes to the tree settings, roles and users are left out.",
+        "description" : "Newest first unless `order=asc`, in pages. Without administration access, changes to the tree settings, roles and users are left out.",
         "operationId" : "changes",
         "parameters" : [ {
           "description" : "Only changes to records of this type.",
@@ -467,7 +467,16 @@
             "format" : "date-time"
           }
         }, {
-          "description" : "The `next` cursor of the previous page; leave it out for the first page.",
+          "description" : "`desc` (the default): newest first. `asc`: oldest first.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
           "in" : "query",
           "name" : "after",
           "required" : false,
@@ -504,7 +513,7 @@
                 }
               }
             },
-            "description" : "An unknown entity type, an invalid cursor, limit or time range. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An unknown entity type or order, an invalid cursor, limit or time range, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -526,7 +535,7 @@
     },
     "/api/v1/events" : {
       "get" : {
-        "description" : "Sorted by date, the start of a range; undated events last. In pages.",
+        "description" : "Sorted by date, the start of a range, by default. Undated events come last in both orders. In pages.",
         "operationId" : "events",
         "parameters" : [ {
           "description" : "Only events this person took part in.",
@@ -561,7 +570,25 @@
             "type" : [ "string", "null" ]
           }
         }, {
-          "description" : "The `next` cursor of the previous page; leave it out for the first page.",
+          "description" : "`date`: the date, the start of a range; undated events last. `created`: when the event was added.",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "created", "date" ]
+          }
+        }, {
+          "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
           "in" : "query",
           "name" : "after",
           "required" : false,
@@ -598,7 +625,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -665,7 +692,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -717,7 +744,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -804,7 +831,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -890,7 +917,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1024,7 +1051,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1121,7 +1148,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, sort, order, cursor or limit, or a cursor from another sort or order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1183,7 +1210,7 @@
     },
     "/api/v1/families" : {
       "get" : {
-        "description" : "In the order they were created, to the millisecond, in pages.",
+        "description" : "In the order they were created, to the millisecond, oldest first unless `order=desc`. In pages.",
         "operationId" : "families",
         "parameters" : [ {
           "description" : "Only families with this person as a partner or child.",
@@ -1194,7 +1221,16 @@
             "type" : [ "string", "null" ]
           }
         }, {
-          "description" : "The `next` cursor of the previous page; leave it out for the first page.",
+          "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
+          "in" : "query",
+          "name" : "order",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        }, {
+          "description" : "The `next` cursor of the previous page; leave it out for the first page. It must come from the same sort and order.",
           "in" : "query",
           "name" : "after",
           "required" : false,
@@ -1231,7 +1267,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1298,7 +1334,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1359,7 +1395,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1456,7 +1492,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1542,7 +1578,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1676,7 +1712,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1773,7 +1809,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, cursor or limit. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
