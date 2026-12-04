@@ -4077,14 +4077,37 @@
       "MeResponse" : {
         "type" : "object",
         "properties" : {
+          "claimRoles" : {
+            "type" : "array",
+            "description" : "Roles mapped from the provider's claims at the last sign-in.",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "displayName" : {
             "type" : [ "string", "null" ]
           },
           "email" : {
             "type" : [ "string", "null" ]
           },
+          "firstSignIn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the user first signed in, which is when they became a user. Null for users from before the change history."
+          },
           "id" : {
             "type" : "string"
+          },
+          "lastSignIn" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "manualRoles" : {
+            "type" : "array",
+            "description" : "Roles an administrator assigned.",
+            "items" : {
+              "type" : "string"
+            }
           },
           "permissions" : {
             "type" : "array",
@@ -4092,6 +4115,10 @@
             "items" : {
               "$ref" : "#/components/schemas/FeatureAccess"
             }
+          },
+          "provider" : {
+            "type" : "string",
+            "description" : "The identity provider the user signs in with."
           },
           "roles" : {
             "type" : "array",
@@ -4109,7 +4136,7 @@
             "enum" : [ "active", "pending", "disabled" ]
           }
         },
-        "required" : [ "id", "permissions", "roles", "root", "status" ]
+        "required" : [ "claimRoles", "id", "lastSignIn", "manualRoles", "permissions", "provider", "roles", "root", "status" ]
       },
       "PageResponseChangeEvent" : {
         "type" : "object",

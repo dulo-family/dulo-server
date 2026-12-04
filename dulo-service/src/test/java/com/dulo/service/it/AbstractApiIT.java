@@ -245,6 +245,14 @@ abstract class AbstractApiIT {
         assertThat(body.path("email").asString()).isEqualTo("grace@example.com");
         assertThat(body.path("status").asString()).isEqualTo("active");
         assertThat(body.path("roles").get(0).asString()).isEqualTo("admin");
+        // Where the roles come from, and when the user signed in.
+        assertThat(body.path("provider").asString()).isEqualTo("mock");
+        assertThat(body.path("claimRoles").get(0).asString()).isEqualTo("admin");
+        assertThat(body.path("manualRoles").isEmpty()).isTrue();
+        assertThat(Instant.parse(body.path("lastSignIn").asString()))
+                .isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
+        assertThat(body.path("firstSignIn").asString())
+                .isEqualTo(body.path("lastSignIn").asString());
     }
 
     @Test
@@ -899,6 +907,8 @@ abstract class AbstractApiIT {
         assertThat(promoted.statusCode()).as(promoted.body()).isEqualTo(200);
         final JsonNode me = JSON.readTree(this.get("/api/v1/me", helper).body());
         assertThat(me.path("roles").get(0).asString()).isEqualTo("admin");
+        assertThat(me.path("claimRoles").isEmpty()).isTrue();
+        assertThat(me.path("manualRoles").get(0).asString()).isEqualTo("admin");
         assertThat(this.get("/api/v1/admin/users", helper).statusCode()).isEqualTo(200);
     }
 
