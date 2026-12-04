@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class FamilyPersistenceAdapter implements FamilyRepository {
+class FamilyPersistenceAdapter implements FamilyRepository {
 
     private final FamilyJpaRepository repository;
     private final EntityManager entityManager;

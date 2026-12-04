@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class PlacePersistenceAdapter implements PlaceRepository {
+class PlacePersistenceAdapter implements PlaceRepository {
 
     private final PlaceJpaRepository repository;
     private final EntityManager entityManager;

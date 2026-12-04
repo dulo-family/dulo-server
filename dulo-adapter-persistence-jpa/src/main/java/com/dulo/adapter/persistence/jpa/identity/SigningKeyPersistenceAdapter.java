@@ -5,7 +5,7 @@ import com.dulo.domain.identity.SigningKey;
 
 import java.util.Optional;
 
-public class SigningKeyPersistenceAdapter implements SigningKeyRepository {
+class SigningKeyPersistenceAdapter implements SigningKeyRepository {
 
     private final SigningKeyJpaRepository repository;
 

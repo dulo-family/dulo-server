@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
-public class EventPersistenceAdapter implements EventRepository {
+class EventPersistenceAdapter implements EventRepository {
 
     /**
      * The date sort key of descending order, which puts undated events last: the positions of
