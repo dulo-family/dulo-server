@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class UserPersistenceAdapter implements UserRepository {
+class UserPersistenceAdapter implements UserRepository {
 
     /** Whether the user has one of the roles in {@code :%s}. */
     private static final String HAS_ROLE =

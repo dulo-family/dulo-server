@@ -140,6 +140,11 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
 - Each user shows when they first and last signed in (`firstSignIn`, `lastSignIn`). The first
   sign-in is when someone became a user. It is `null` for users who first signed in before the
   change history existed (before v0.3.0), because it is unknown.
+- Every signed-in user reads their own account with `GET /api/v1/me`, also while it waits for
+  approval or is disabled: the identity provider they sign in with (`provider`), their roles from
+  the provider's claims (`claimRoles`) and assigned by hand (`manualRoles`), both merged in
+  `roles`, when they first and last signed in (`firstSignIn`, `lastSignIn`), and what they may do
+  right now (`permissions`).
 - Administrators approve, disable and reactivate users and assign roles with
   `PATCH /api/v1/admin/users/{id}`. Nobody can change their own status or the root user's.
 - Administrators delete users who wait for approval or

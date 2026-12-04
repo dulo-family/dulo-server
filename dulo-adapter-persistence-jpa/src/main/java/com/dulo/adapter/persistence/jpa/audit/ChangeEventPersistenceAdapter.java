@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-public class ChangeEventPersistenceAdapter implements ChangeEventRepository {
+class ChangeEventPersistenceAdapter implements ChangeEventRepository {
 
     private final ChangeEventJpaRepository repository;
     private final EntityManager entityManager;

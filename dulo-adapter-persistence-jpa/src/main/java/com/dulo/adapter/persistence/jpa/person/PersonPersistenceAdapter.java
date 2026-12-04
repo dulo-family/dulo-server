@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class PersonPersistenceAdapter implements PersonRepository {
+class PersonPersistenceAdapter implements PersonRepository {
 
     private final PersonJpaRepository repository;
     private final EntityManager entityManager;
