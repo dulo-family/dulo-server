@@ -1,11 +1,13 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.family.port.out.FamilyRepository;
+import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.person.PersonId;
+import com.dulo.domain.person.PersonName;
 import com.dulo.domain.shared.ConcurrentModificationException;
 
 import org.jspecify.annotations.Nullable;
@@ -22,6 +24,14 @@ public final class InMemoryFamilies implements FamilyRepository {
     private static final Comparator<Family> ORDER = Comparator.comparing(f -> f.id().toString());
 
     private final Map<FamilyId, Family> families = new LinkedHashMap<>();
+    private final PersonRepository people;
+
+    /**
+     * @param people where the search looks up the names of the families' partners
+     */
+    public InMemoryFamilies(final PersonRepository people) {
+        this.people = people;
+    }
 
     @Override
     public Optional<Family> find(final FamilyId id) {
@@ -29,10 +39,14 @@ public final class InMemoryFamilies implements FamilyRepository {
     }
 
     @Override
-    public List<Family> find(final @Nullable PersonId member, final PageRequest<FamilySort> page) {
+    public List<Family> find(
+            final List<String> terms,
+            final @Nullable PersonId member,
+            final PageRequest<FamilySort> page) {
         return Pages.read(
                 this.families.values().stream()
                         .filter(f -> member == null || f.members().contains(member))
+                        .filter(f -> terms.stream().allMatch(term -> this.named(f, term)))
                         .toList(),
                 FamilySort::position,
                 Comparator.naturalOrder(),
@@ -78,5 +92,15 @@ public final class InMemoryFamilies implements FamilyRepository {
                     stored == null ? -1 : stored.version());
         }
         this.families.remove(family.id());
+    }
+
+    /** Whether a name of one of the family's partners contains the folded term. */
+    private boolean named(final Family family, final String term) {
+        return family.partners().stream()
+                .map(this.people::find)
+                .flatMap(Optional::stream)
+                .flatMap(person -> person.names().stream())
+                .map(PersonName::searchText)
+                .anyMatch(text -> text.contains(term));
     }
 }

@@ -34,7 +34,7 @@ public final class Genealogy {
                                     Feature.PLACES)));
     private final InMemoryPeople people = new InMemoryPeople();
     private final InMemoryPlaces places = new InMemoryPlaces();
-    private final InMemoryFamilies families = new InMemoryFamilies();
+    private final InMemoryFamilies families = new InMemoryFamilies(this.people);
     private final InMemoryEvents events = new InMemoryEvents();
     private final InMemoryChangeEvents changes = new InMemoryChangeEvents();
     private final AccessPolicy accessPolicy =

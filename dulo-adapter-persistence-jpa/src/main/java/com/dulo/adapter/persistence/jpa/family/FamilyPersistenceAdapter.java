@@ -82,9 +82,23 @@ class FamilyPersistenceAdapter implements FamilyRepository {
     }
 
     @Override
-    public List<Family> find(final @Nullable PersonId member, final PageRequest<FamilySort> page) {
+    public List<Family> find(
+            final List<String> terms,
+            final @Nullable PersonId member,
+            final PageRequest<FamilySort> page) {
+        final Keyset keyset = withMember(member);
+        // Each word in a name of a partner, not necessarily the same one.
+        for (int i = 0; i < terms.size(); i++) {
+            keyset.where(
+                    ("exists (select 1 from FamilyJpaEntity withPartner join withPartner.partners"
+                                    + " partner, PersonJpaEntity person join person.names n where"
+                                    + " withPartner = f and person.id = partner and n.searchText"
+                                    + " like :term%d%s)")
+                            .formatted(i, Keyset.escape()),
+                    Map.of("term" + i, Keyset.containing(terms.get(i))));
+        }
         // The only sort is by id, so the id is also the sort key.
-        return this.list(withMember(member).page(page, "f.id", key -> key, "f.id"));
+        return this.list(keyset.page(page, "f.id", key -> key, "f.id"));
     }
 
     @Override

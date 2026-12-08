@@ -109,6 +109,13 @@ class PlacesController {
                                             + ListParameters.SEARCH_DESCRIPTION)
                     @RequestParam(name = "q")
                     final @Nullable String search,
+            @Parameter(
+                            description =
+                                    "Only the places that lie directly in this place, such as"
+                                            + " the towns of a county, without the places in"
+                                            + " those towns.")
+                    @RequestParam
+                    final @Nullable String enclosedBy,
             @Parameter(description = ListParameters.ORDER_DESCRIPTION)
                     @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
@@ -122,6 +129,7 @@ class PlacesController {
                 this.places.places(
                         Callers.id(principal),
                         search,
+                        enclosedBy == null ? null : PlaceId.parse(enclosedBy),
                         ListParameters.page(PlaceSort.NAME, order, after, limit)),
                 PlaceResponse::from);
     }

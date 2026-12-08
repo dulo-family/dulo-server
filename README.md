@@ -109,7 +109,11 @@ The family tree has four kinds of records, each behind its feature:
 - **people** (`/api/v1/people`): typed names (birth, married, …), sex and notes. Lists are sorted
   by given name (`?sort=surname` for surname first) and can be searched (`?q=`).
 - **places** (`/api/v1/places`): a name, a type, coordinates, and the larger place it lies in.
-- **families** (`/api/v1/families`): up to two partners and their children.
+  Lists are sorted by name and can be searched (`?q=`) or narrowed to the places inside a place
+  (`?enclosedBy=`).
+- **families** (`/api/v1/families`): up to two partners and their children. Lists can be
+  searched by the names of their partners (`?q=`) or narrowed to the families a person is a
+  partner or child in (`?member=`).
 - **events** (`/api/v1/events`): births, marriages, burials and more, with a date as records give
   it (exact, about, before, after, between or estimated, to the year, month or day), a place, a
   family and the people who took part. Lists are sorted by date, undated events last

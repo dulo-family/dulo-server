@@ -1291,6 +1291,109 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void placesAreListedByThePlaceTheyLieIn() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-enclosed-places-admin");
+        this.enableFeatures(admin, "places");
+        final String jalisco =
+                this.createId(
+                        admin, "/api/v1/places", "{\"name\": \"Jalisco\", \"type\": \"region\"}");
+        final String inJalisco = "\", \"type\": \"city\", \"enclosedBy\": \"" + jalisco + "\"}";
+        final String zapopan =
+                this.createId(admin, "/api/v1/places", "{\"name\": \"Zapopan" + inJalisco);
+        final String guadalajara =
+                this.createId(admin, "/api/v1/places", "{\"name\": \"Guadalajara" + inJalisco);
+        this.createId(
+                admin,
+                "/api/v1/places",
+                "{\"name\": \"Cementerio de Mezquitán\", \"type\": \"cemetery\","
+                        + " \"enclosedBy\": \""
+                        + guadalajara
+                        + "\"}");
+
+        // Only the places directly inside, sorted by name, in pages.
+        final String path = "/api/v1/places?enclosedBy=" + jalisco;
+        final JsonNode first = this.page(path + "&limit=1", admin);
+        assertThat(first.path("items").findValuesAsString("id")).containsExactly(guadalajara);
+        final JsonNode second =
+                this.page(path + "&limit=1&after=" + first.path("next").asString(), admin);
+        assertThat(second.path("items").findValuesAsString("id")).containsExactly(zapopan);
+        assertThat(second.path("next").isNull()).isTrue();
+        assertThat(this.ids(path + "&order=desc", admin)).containsExactly(zapopan, guadalajara);
+        assertThat(this.ids(path + "&q=ZAP", admin)).containsExactly(zapopan);
+        assertThat(this.ids("/api/v1/places?enclosedBy=" + UUID.randomUUID(), admin)).isEmpty();
+        assertThat(this.get("/api/v1/places?enclosedBy=jalisco", admin).statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void familiesAreFoundByTheNamesOfTheirPartners() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-family-search-admin");
+        this.enableFeatures(admin, "people", "families");
+        final String token = UUID.randomUUID().toString().substring(0, 8);
+        final String maria =
+                this.createId(
+                        admin,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"María José\","
+                                + " \"surname\": \"García López\", \"nickname\": \""
+                                + token
+                                + "\"}], \"sex\": \"female\"}");
+        final String pieter =
+                this.createId(
+                        admin,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Pieter\","
+                                + " \"surname\": \"van der Berg\"}], \"sex\": \"male\"}");
+        final String ivan =
+                this.createId(
+                        admin,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Иван\","
+                                + " \"surname\": \"Петров\"}], \"sex\": \"male\"}");
+        final String withChild =
+                "], \"relationshipType\": \"married\", \"children\": [{\"person\": \""
+                        + ivan
+                        + "\", \"relation\": \"birth\"}]}";
+        final String couple =
+                this.createId(
+                        admin,
+                        "/api/v1/families",
+                        "{\"partners\": [\"" + maria + "\", \"" + pieter + "\"" + withChild);
+        final String mother =
+                this.createId(
+                        admin, "/api/v1/families", "{\"partners\": [\"" + maria + "\"" + withChild);
+        this.createId(
+                admin,
+                "/api/v1/families",
+                "{\"partners\": [\""
+                        + pieter
+                        + "\"], \"relationshipType\": \"married\", \"children\": []}");
+        final List<String> both = Stream.of(couple, mother).sorted().toList();
+
+        // Only María carries the token, so every search below also needs her. Accents and
+        // alphabets don't count, each word may match another partner, and children don't count.
+        final String path = "/api/v1/families?q=";
+        assertThat(this.ids(path + "garcia%20LOPEZ%20" + token, admin)).isEqualTo(both);
+        assertThat(this.ids(path + "ivan%20" + token, admin)).isEmpty();
+        assertThat(this.ids(path + "%D0%BF%D0%B8%D0%B5%D1%82%D0%B5%D1%80%20" + token, admin))
+                .containsExactly(couple);
+        assertThat(this.ids(path + "pieter%20maria%20" + token, admin)).containsExactly(couple);
+        assertThat(this.ids(path + "lucia%20" + token, admin)).isEmpty();
+
+        // With the member filter and in pages.
+        assertThat(this.ids(path + token + "&member=" + pieter, admin)).containsExactly(couple);
+        final JsonNode first = this.page(path + token + "&limit=1", admin);
+        assertThat(first.path("items").findValuesAsString("id")).containsExactly(both.getFirst());
+        final JsonNode second =
+                this.page(path + token + "&limit=1&after=" + first.path("next").asString(), admin);
+        assertThat(second.path("items").findValuesAsString("id")).containsExactly(both.getLast());
+        assertThat(second.path("next").isNull()).isTrue();
+        assertThat(this.get(path + "x".repeat(101), admin).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void peopleLifecycle() throws Exception {
         this.completeSetupIfPending();
         final String admin = this.signInAsAdmin("it-people-admin");

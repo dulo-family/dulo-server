@@ -90,13 +90,16 @@ public class PlaceService implements ManagePlacesUseCase {
 
     @Override
     public Related<CursorPage<Place>> places(
-            final UserId caller, final @Nullable String search, final PageRequest<PlaceSort> page) {
+            final UserId caller,
+            final @Nullable String search,
+            final @Nullable PlaceId enclosedBy,
+            final PageRequest<PlaceSort> page) {
         final List<String> terms = SearchText.terms(search);
         return this.unitOfWork.read(() -> {
             final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.VIEW);
             return this.related.withPage(
                     grant,
-                    page.page(this.places.find(terms, page), PlaceService::position),
+                    page.page(this.places.find(terms, enclosedBy, page), PlaceService::position),
                     RecordIds::linkedFrom);
         });
     }
