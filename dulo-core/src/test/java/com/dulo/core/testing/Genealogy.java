@@ -1,10 +1,16 @@
 package com.dulo.core.testing;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.event.service.EventFields;
 import com.dulo.core.event.service.EventService;
+import com.dulo.core.family.service.FamilyFields;
 import com.dulo.core.family.service.FamilyService;
+import com.dulo.core.person.service.PersonFields;
 import com.dulo.core.person.service.PersonService;
+import com.dulo.core.place.service.PlaceFields;
 import com.dulo.core.place.service.PlaceService;
+import com.dulo.core.related.service.HistoryRelatedReader;
+import com.dulo.core.related.service.RecordTypes;
 import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
@@ -20,6 +26,14 @@ import java.util.Set;
  * audit history, and a tree with all their features on.
  */
 public final class Genealogy {
+
+    /** How the records of the tree appear in the audit history. */
+    public static final RecordTypes RECORD_TYPES =
+            new RecordTypes(
+                    PersonFields.INSTANCE,
+                    FamilyFields.INSTANCE,
+                    PlaceFields.INSTANCE,
+                    EventFields.INSTANCE);
 
     private final InMemoryUsers users = new InMemoryUsers();
     private final InMemoryTrees trees =
@@ -43,6 +57,9 @@ public final class Genealogy {
             new RelatedRecordsReader(
                     new InMemoryRelatedRecords(
                             this.people, this.families, this.places, this.events));
+    private final HistoryRelatedReader history =
+            new HistoryRelatedReader(
+                    this.related, this.changes, this.users, this.trees, RECORD_TYPES);
 
     /** An active user with the role, stored. */
     public UserId user(final Role role) {
@@ -82,6 +99,11 @@ public final class Genealogy {
         return this.related;
     }
 
+    /** The history related reader, over the records, users and tree in memory. */
+    public HistoryRelatedReader historyRelated() {
+        return this.history;
+    }
+
     /** The access policy, over the users and the tree in memory. */
     public AccessPolicy accessPolicy() {
         return this.accessPolicy;
@@ -95,6 +117,7 @@ public final class Genealogy {
                 this.changes,
                 this.accessPolicy,
                 this.related,
+                this.history,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -106,6 +129,7 @@ public final class Genealogy {
                 this.changes,
                 this.accessPolicy,
                 this.related,
+                this.history,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -118,6 +142,7 @@ public final class Genealogy {
                 this.changes,
                 this.accessPolicy,
                 this.related,
+                this.history,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -131,6 +156,7 @@ public final class Genealogy {
                 this.changes,
                 this.accessPolicy,
                 this.related,
+                this.history,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }

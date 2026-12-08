@@ -2,6 +2,7 @@ package com.dulo.core.family.service;
 
 import com.dulo.core.audit.recording.FieldReader;
 import com.dulo.core.audit.recording.RestorableFields;
+import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.family.Child;
 import com.dulo.domain.family.ChildRelation;
@@ -12,7 +13,9 @@ import com.dulo.domain.person.PersonId;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Families in the audit history. */
@@ -58,6 +61,23 @@ public final class FamilyFields implements RestorableFields<Family> {
                                         "relation", child.relation().key()))
                         .toList());
         return fields;
+    }
+
+    /** The partners and the children. */
+    @Override
+    public RecordIds linkedRecords(final Map<String, Object> fields) {
+        final List<PersonId> people =
+                new ArrayList<>(
+                        FieldReader.list(
+                                fields, PARTNERS, partner -> PersonId.parse((String) partner)));
+        people.addAll(
+                FieldReader.list(
+                        fields,
+                        CHILDREN,
+                        child ->
+                                PersonId.parse(
+                                        FieldReader.text(FieldReader.asMap(child), "person"))));
+        return RecordIds.people(people);
     }
 
     @Override

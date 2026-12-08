@@ -1,9 +1,9 @@
 package com.dulo.core.place.port.in;
 
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.audit.port.in.HistoryPage;
 import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.PageRequest;
-import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.place.Coordinates;
@@ -102,11 +102,12 @@ public interface ManagePlacesUseCase {
             boolean confirmed);
 
     /**
-     * One page of the changes to the place, also after it was deleted. Needs view access.
+     * One page of the changes to the place, also after it was deleted. Needs view access. With the
+     * names of the users who made them and of the records they name.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the place never existed
      */
-    CursorPage<ChangeEvent> placeHistory(
+    HistoryPage placeHistory(
             UserId caller, PlaceId id, HistoryFilter filter, PageRequest<ChangeSort> page);
 
     /**

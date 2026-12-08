@@ -126,7 +126,8 @@ place with every place around it, so a client can name them without reading each
 record that others still refer to, such as a person who is a partner in a family, fails with a
 `has-links` problem listing those references and summarizing them; repeat it with
 `?confirmed=true` to remove them too. Lists are read in pages (`?limit=&after=`), and `?order=desc` turns their order
-around. Every record has its history at `/{id}/history`, and `POST /{id}/restore` with
+around. Every record has its history at `/{id}/history`, whose `related` names who made each
+change and every record it mentions, deleted ones as they were last; `POST /{id}/restore` with
 `{"eventId": …}` brings it back to its state after one of those changes, also after a deletion,
 with the links the deletion removed.
 

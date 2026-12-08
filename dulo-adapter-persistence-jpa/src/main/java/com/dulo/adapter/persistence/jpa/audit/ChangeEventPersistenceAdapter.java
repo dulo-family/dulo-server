@@ -14,6 +14,9 @@ import com.dulo.domain.user.UserId;
 import jakarta.persistence.EntityManager;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,6 +78,22 @@ class ChangeEventPersistenceAdapter implements ChangeEventRepository {
                 .stream()
                 .map(ChangeEventPersistenceAdapter::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Map<String, List<ChangeEvent>> histories(
+            final EntityType entityType, final Collection<String> entityIds) {
+        final Map<String, List<ChangeEvent>> histories = new LinkedHashMap<>();
+        if (entityIds.isEmpty()) {
+            return histories;
+        }
+        this.repository
+                .findAllByEntityTypeAndEntityIdInOrderBySequenceAsc(entityType.key(), entityIds)
+                .forEach(entity ->
+                        histories
+                                .computeIfAbsent(entity.getEntityId(), _ -> new ArrayList<>())
+                                .add(toDomain(entity)));
+        return histories;
     }
 
     @Override

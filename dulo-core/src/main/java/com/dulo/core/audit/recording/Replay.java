@@ -73,6 +73,21 @@ public final class Replay {
     }
 
     /**
+     * The fields a deleted record had right before its last deletion: its last state.
+     *
+     * @param history the record's events, oldest first
+     * @return the fields with a value
+     * @throws IllegalArgumentException if the record is not deleted
+     */
+    public static Map<String, Object> beforeDeletion(final List<ChangeEvent> history) {
+        // A deleted record was created first, so its history has an event before the deletion.
+        if (lastDeletion(history) == null || history.size() < 2) {
+            throw new IllegalArgumentException("The record is not deleted");
+        }
+        return stateAfter(history, history.get(history.size() - 2).id());
+    }
+
+    /**
      * The entry a list field of another record lost in an action, such as the child entry {@code
      * {person, relation}} a family lost when the person was deleted.
      *

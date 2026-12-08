@@ -3,6 +3,7 @@ package com.dulo.core.event.service;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.audit.port.in.HistoryPage;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.recording.Replay;
@@ -14,6 +15,7 @@ import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.place.port.out.PlaceRepository;
 import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.HistoryRelatedReader;
 import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
@@ -54,6 +56,7 @@ public class EventService implements ManageEventsUseCase {
     private final ChangeEventRepository changes;
     private final AccessPolicy accessPolicy;
     private final RelatedRecordsReader related;
+    private final HistoryRelatedReader history;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -65,6 +68,7 @@ public class EventService implements ManageEventsUseCase {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.eventRecords = eventRecords;
@@ -74,6 +78,7 @@ public class EventService implements ManageEventsUseCase {
         this.changes = changes;
         this.accessPolicy = accessPolicy;
         this.related = related;
+        this.history = history;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -255,14 +260,16 @@ public class EventService implements ManageEventsUseCase {
     }
 
     @Override
-    public CursorPage<ChangeEvent> eventHistory(
+    public HistoryPage eventHistory(
             final UserId caller,
             final EventId id,
             final HistoryFilter filter,
             final PageRequest<ChangeSort> page) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.EVENTS, Access.VIEW);
-            return Histories.page(this.changes, EntityType.EVENT, id, "Event", filter, page);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.EVENTS, Access.VIEW);
+            return this.history.page(
+                    grant,
+                    Histories.page(this.changes, EntityType.EVENT, id, "Event", filter, page));
         });
     }
 

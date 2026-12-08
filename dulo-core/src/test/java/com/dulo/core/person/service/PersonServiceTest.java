@@ -93,6 +93,7 @@ class PersonServiceTest {
                 this.service
                         .personHistory(
                                 this.editor, anna.id(), HistoryFilter.all(), Requests.WHOLE_HISTORY)
+                        .changes()
                         .items();
         assertThat(history)
                 .extracting(ChangeEvent::kind)
@@ -217,11 +218,13 @@ class PersonServiceTest {
         this.service.replacePerson(other, created.id(), renamed.version(), named("Hans", "Ott"));
 
         final CursorPage<ChangeEvent> newest =
-                this.service.personHistory(
-                        this.editor,
-                        created.id(),
-                        HistoryFilter.all(),
-                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 2));
+                this.service
+                        .personHistory(
+                                this.editor,
+                                created.id(),
+                                HistoryFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 2))
+                        .changes();
         assertThat(newest.items())
                 .extracting(ChangeEvent::actor)
                 .containsExactly(other, this.editor);
@@ -233,6 +236,7 @@ class PersonServiceTest {
                                         HistoryFilter.all(),
                                         PageRequest.of(
                                                 ChangeSort.TIME, SortOrder.DESC, newest.next(), 2))
+                                .changes()
                                 .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED);
@@ -243,6 +247,7 @@ class PersonServiceTest {
                                         created.id(),
                                         new HistoryFilter(other, null, null),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .hasSize(1);
         // A filter that leaves nothing is an empty page, not a missing person.
@@ -253,6 +258,7 @@ class PersonServiceTest {
                                         created.id(),
                                         new HistoryFilter(UserId.newId(), null, null),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .isEmpty();
     }
@@ -280,6 +286,7 @@ class PersonServiceTest {
                                         PersonId.newId(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() ->
@@ -396,6 +403,7 @@ class PersonServiceTest {
                                         mother.id(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items()
                                 .getLast()
                                 .removedLinks())

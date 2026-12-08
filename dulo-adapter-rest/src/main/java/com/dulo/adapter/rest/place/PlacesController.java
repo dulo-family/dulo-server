@@ -1,6 +1,6 @@
 package com.dulo.adapter.rest.place;
 
-import com.dulo.adapter.rest.audit.ChangeEventResponse;
+import com.dulo.adapter.rest.audit.HistoryPageResponse;
 import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
@@ -411,7 +411,7 @@ class PlacesController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}/history", produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<ChangeEventResponse> placeHistory(
+    HistoryPageResponse placeHistory(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
@@ -429,12 +429,11 @@ class PlacesController {
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
                     final int limit) {
-        return PageResponse.from(
+        return HistoryPageResponse.from(
                 this.places.placeHistory(
                         Callers.id(principal),
                         PlaceId.parse(id),
                         HistoryParameters.filter(actor, from, to),
-                        ListParameters.page(ChangeSort.TIME, order, after, limit)),
-                ChangeEventResponse::from);
+                        ListParameters.page(ChangeSort.TIME, order, after, limit)));
     }
 }

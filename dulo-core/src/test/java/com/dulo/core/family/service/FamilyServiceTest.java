@@ -126,6 +126,7 @@ class FamilyServiceTest {
                                         family.id(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items()
                                 .getLast()
                                 .changes())
@@ -283,6 +284,7 @@ class FamilyServiceTest {
                                         family.id(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.DELETED);
@@ -313,6 +315,7 @@ class FamilyServiceTest {
                                         FamilyId.newId(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .isInstanceOf(NotFoundException.class);
     }

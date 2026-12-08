@@ -8,9 +8,13 @@ import com.dulo.domain.person.PersonId;
 import java.util.List;
 import java.util.Objects;
 
-/** A family, without the children. */
+/**
+ * A family, without the children.
+ *
+ * @param deleted whether the family is deleted: the summary then shows its last state
+ */
 public record FamilySummary(
-        FamilyId id, List<PersonId> partners, RelationshipType relationshipType) {
+        FamilyId id, List<PersonId> partners, RelationshipType relationshipType, boolean deleted) {
 
     public FamilySummary {
         Objects.requireNonNull(id, "id");
@@ -19,6 +23,11 @@ public record FamilySummary(
     }
 
     public static FamilySummary of(final Family family) {
-        return new FamilySummary(family.id(), family.partners(), family.relationshipType());
+        return new FamilySummary(family.id(), family.partners(), family.relationshipType(), false);
+    }
+
+    /** A deleted family, in its last state. */
+    public static FamilySummary deleted(final Family family) {
+        return new FamilySummary(family.id(), family.partners(), family.relationshipType(), true);
     }
 }

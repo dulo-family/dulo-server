@@ -85,7 +85,7 @@ class AuditController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<ChangeEventResponse> changes(
+    HistoryPageResponse changes(
             final Principal principal,
             @Parameter(description = "Only changes to records of this type.")
                     @KeysOf(EntityType.class)
@@ -119,11 +119,10 @@ class AuditController {
                         actor == null ? null : UserId.parse(actor),
                         from,
                         to);
-        return PageResponse.from(
+        return HistoryPageResponse.from(
                 this.auditLog.changes(
                         Callers.id(principal),
                         filter,
-                        ListParameters.page(ChangeSort.TIME, order, after, limit)),
-                ChangeEventResponse::from);
+                        ListParameters.page(ChangeSort.TIME, order, after, limit)));
     }
 }

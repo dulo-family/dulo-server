@@ -18,6 +18,7 @@ import jakarta.persistence.TypedQuery;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -172,6 +173,13 @@ class UserPersistenceAdapter implements UserRepository {
     @Override
     public Optional<User> findById(final UserId id) {
         return this.repository.findById(id.toString()).map(UserPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public List<User> findAll(final Collection<UserId> ids) {
+        return this.repository.findAllById(ids.stream().map(UserId::toString).toList()).stream()
+                .map(UserPersistenceAdapter::toDomain)
+                .toList();
     }
 
     @Override

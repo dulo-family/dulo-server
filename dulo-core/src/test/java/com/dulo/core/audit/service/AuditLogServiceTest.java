@@ -5,10 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.UserFields;
+import com.dulo.core.audit.port.in.HistoryPage;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
 import com.dulo.core.audit.recording.ChangeSet;
+import com.dulo.core.person.service.PersonFields;
+import com.dulo.core.related.port.in.RelatedRecords;
+import com.dulo.core.related.port.in.TreeSummary;
+import com.dulo.core.related.port.in.UserSummary;
+import com.dulo.core.related.service.HistoryRelatedReader;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.DirectUnitOfWork;
+import com.dulo.core.testing.Genealogy;
 import com.dulo.core.testing.InMemoryChangeEvents;
 import com.dulo.core.testing.InMemoryTrees;
 import com.dulo.core.testing.InMemoryUsers;
@@ -21,6 +29,10 @@ import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
+import com.dulo.domain.person.NameType;
+import com.dulo.domain.person.Person;
+import com.dulo.domain.person.PersonName;
+import com.dulo.domain.person.Sex;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.tree.TreeSettings;
@@ -32,6 +44,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -47,9 +60,17 @@ class AuditLogServiceTest {
             new AuditLogService(
                     this.events,
                     new AccessPolicy(this.users, this.trees, FeatureOverrides::none),
+                    new HistoryRelatedReader(
+                            new RelatedRecordsReader((_, _, _) -> RelatedRecords.none()),
+                            this.events,
+                            this.users,
+                            this.trees,
+                            Genealogy.RECORD_TYPES),
                     new DirectUnitOfWork());
-    private final UserId admin = this.users.save(Users.user(UserStatus.ACTIVE, Role.ADMIN)).id();
-    private final UserId editor = this.users.save(Users.user(UserStatus.ACTIVE, Role.EDITOR)).id();
+    private final UserId admin =
+            this.users.save(Users.named("Margaret Smith", UserStatus.ACTIVE, Role.ADMIN)).id();
+    private final UserId editor =
+            this.users.save(Users.named("Łukasz Wójcik", UserStatus.ACTIVE, Role.EDITOR)).id();
 
     private final List<User> newUsers =
             Stream.of(Role.values()).map(role -> Users.user(UserStatus.ACTIVE, role)).toList();
@@ -73,20 +94,26 @@ class AuditLogServiceTest {
         this.recordSomeChanges();
 
         final CursorPage<ChangeEvent> first =
-                this.service.changes(
-                        this.admin,
-                        AuditFilter.all(),
-                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 2));
+                this.service
+                        .changes(
+                                this.admin,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 2))
+                        .changes();
         final CursorPage<ChangeEvent> second =
-                this.service.changes(
-                        this.admin,
-                        AuditFilter.all(),
-                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, first.next(), 2));
+                this.service
+                        .changes(
+                                this.admin,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, first.next(), 2))
+                        .changes();
         final CursorPage<ChangeEvent> last =
-                this.service.changes(
-                        this.admin,
-                        AuditFilter.all(),
-                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, second.next(), 2));
+                this.service
+                        .changes(
+                                this.admin,
+                                AuditFilter.all(),
+                                PageRequest.of(ChangeSort.TIME, SortOrder.DESC, second.next(), 2))
+                        .changes();
 
         assertThat(first.items()).extracting(ChangeEvent::sequence).containsExactly(5L, 4L);
         assertThat(second.items()).extracting(ChangeEvent::sequence).containsExactly(3L, 2L);
@@ -99,6 +126,7 @@ class AuditLogServiceTest {
                                         this.admin,
                                         AuditFilter.all(),
                                         PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 5))
+                                .changes()
                                 .next())
                 .isNull();
     }
@@ -131,6 +159,7 @@ class AuditLogServiceTest {
                                         this.editor,
                                         AuditFilter.all(),
                                         PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50))
+                                .changes()
                                 .items())
                 .isEmpty();
         assertThatThrownBy(() ->
@@ -144,8 +173,69 @@ class AuditLogServiceTest {
                                 this.editor,
                                 new AuditFilter(EntityType.PERSON, null, null, null, null),
                                 PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50)))
-                .extracting(CursorPage::items)
+                .extracting(page -> page.changes().items())
                 .isEqualTo(List.of());
+    }
+
+    @Test
+    void namesTheActorsTheUsersAndTheTree() {
+        this.recordSomeChanges();
+        final User leaving =
+                this.users.save(Users.named("Jürgen Müller", UserStatus.DISABLED, Role.VIEWER));
+        final ChangeSet changes = this.events.recorder().changeSet(this.admin);
+        changes.created(UserFields.INSTANCE, leaving);
+        this.users.delete(leaving);
+        changes.deleted(UserFields.INSTANCE, leaving, List.of());
+
+        final HistoryPage page =
+                this.service.changes(
+                        this.admin,
+                        AuditFilter.all(),
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50));
+
+        final TreeSettings tree = this.trees.find().orElseThrow();
+        assertThat(page.users())
+                .containsEntry(this.admin, new UserSummary(this.admin, "Margaret Smith", false))
+                .containsEntry(this.editor, new UserSummary(this.editor, "Łukasz Wójcik", false))
+                // A deleted user keeps the name they had last.
+                .containsEntry(leaving.id(), new UserSummary(leaving.id(), "Jürgen Müller", true))
+                // Users who are neither stored nor deleted are left out.
+                .doesNotContainKey(this.newUsers.getFirst().id())
+                .hasSize(3);
+        assertThat(page.trees())
+                .containsExactly(Map.entry(tree.id(), new TreeSummary(tree.id(), "The Smiths")));
+        assertThat(page.related()).isEqualTo(RelatedRecords.none());
+    }
+
+    @Test
+    void namesTheActorsToEditorsToo() {
+        this.recordSomeChanges();
+        this.events
+                .recorder()
+                .changeSet(this.admin)
+                .created(
+                        PersonFields.INSTANCE,
+                        Person.create(
+                                List.of(PersonName.of(NameType.BIRTH, "Ana", "Popescu")),
+                                Sex.FEMALE,
+                                null));
+
+        final HistoryPage page =
+                this.service.changes(
+                        this.editor,
+                        AuditFilter.all(),
+                        PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50));
+
+        assertThat(page.changes().items())
+                .extracting(ChangeEvent::entityType)
+                .containsExactly(EntityType.PERSON);
+        assertThat(page.users())
+                .containsExactly(
+                        Map.entry(
+                                this.admin, new UserSummary(this.admin, "Margaret Smith", false)));
+        // The tree's feature for people is off.
+        assertThat(page.related()).isEqualTo(RelatedRecords.none());
+        assertThat(page.trees()).isEmpty();
     }
 
     @Test
@@ -178,6 +268,7 @@ class AuditLogServiceTest {
                         this.admin,
                         filter,
                         PageRequest.of(ChangeSort.TIME, SortOrder.DESC, null, 50))
+                .changes()
                 .items();
     }
 }

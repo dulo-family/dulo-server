@@ -22,7 +22,8 @@ public record EventSummaryResponse(
         @KeysOf(EventType.class) String type,
         @Nullable String customType,
         @Nullable DateBody date,
-        List<ParticipantBody> participants) {
+        List<ParticipantBody> participants,
+        @Schema(description = RelatedResponse.DELETED_DESCRIPTION) boolean deleted) {
 
     static EventSummaryResponse from(final EventSummary event) {
         return new EventSummaryResponse(
@@ -30,6 +31,7 @@ public record EventSummaryResponse(
                 event.type().key(),
                 event.customType(),
                 DateBody.from(event.date()),
-                event.participants().stream().map(ParticipantBody::from).toList());
+                event.participants().stream().map(ParticipantBody::from).toList(),
+                event.deleted());
     }
 }

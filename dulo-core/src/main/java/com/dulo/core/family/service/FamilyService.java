@@ -3,6 +3,7 @@ package com.dulo.core.family.service;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.audit.port.in.HistoryPage;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.recording.ChangeSet;
@@ -15,6 +16,7 @@ import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.HistoryRelatedReader;
 import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
@@ -56,6 +58,7 @@ public class FamilyService implements ManageFamiliesUseCase {
     private final ChangeEventRepository changes;
     private final AccessPolicy accessPolicy;
     private final RelatedRecordsReader related;
+    private final HistoryRelatedReader history;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -66,6 +69,7 @@ public class FamilyService implements ManageFamiliesUseCase {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.families = families;
@@ -74,6 +78,7 @@ public class FamilyService implements ManageFamiliesUseCase {
         this.changes = changes;
         this.accessPolicy = accessPolicy;
         this.related = related;
+        this.history = history;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -274,14 +279,16 @@ public class FamilyService implements ManageFamiliesUseCase {
     }
 
     @Override
-    public CursorPage<ChangeEvent> familyHistory(
+    public HistoryPage familyHistory(
             final UserId caller,
             final FamilyId id,
             final HistoryFilter filter,
             final PageRequest<ChangeSort> page) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.VIEW);
-            return Histories.page(this.changes, EntityType.FAMILY, id, "Family", filter, page);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.VIEW);
+            return this.history.page(
+                    grant,
+                    Histories.page(this.changes, EntityType.FAMILY, id, "Family", filter, page));
         });
     }
 

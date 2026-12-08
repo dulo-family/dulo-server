@@ -1,5 +1,6 @@
 package com.dulo.core.audit.recording;
 
+import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.domain.audit.EntityType;
 
 import org.jspecify.annotations.Nullable;
@@ -29,4 +30,14 @@ public interface RecordFields<T> {
      * are left out.
      */
     Map<String, @Nullable Object> fields(T record);
+
+    /**
+     * The records that fields of this type link to, such as a family's partners.
+     *
+     * @param fields some or all of the fields, as {@link #fields} gives them, without null values
+     * @throws IllegalArgumentException if a field that links to records has a malformed value
+     */
+    default RecordIds linkedRecords(final Map<String, Object> fields) {
+        return RecordIds.none();
+    }
 }

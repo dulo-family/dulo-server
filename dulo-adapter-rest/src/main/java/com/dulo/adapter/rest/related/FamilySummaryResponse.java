@@ -15,12 +15,14 @@ import java.util.List;
 public record FamilySummaryResponse(
         String id,
         @Schema(description = "The partners' person ids.") List<String> partners,
-        @KeysOf(RelationshipType.class) String relationshipType) {
+        @KeysOf(RelationshipType.class) String relationshipType,
+        @Schema(description = RelatedResponse.DELETED_DESCRIPTION) boolean deleted) {
 
     static FamilySummaryResponse from(final FamilySummary family) {
         return new FamilySummaryResponse(
                 family.id().toString(),
                 family.partners().stream().map(PersonId::toString).toList(),
-                family.relationshipType().key());
+                family.relationshipType().key(),
+                family.deleted());
     }
 }
