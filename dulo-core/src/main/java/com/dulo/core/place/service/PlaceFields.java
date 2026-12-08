@@ -2,6 +2,7 @@ package com.dulo.core.place.service;
 
 import com.dulo.core.audit.recording.FieldReader;
 import com.dulo.core.audit.recording.RestorableFields;
+import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
@@ -12,6 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /** Places in the audit history. */
 public final class PlaceFields implements RestorableFields<Place> {
@@ -55,6 +58,18 @@ public final class PlaceFields implements RestorableFields<Place> {
                                 "longitude", coordinates.longitude()));
         fields.put(ENCLOSED_BY, enclosedBy == null ? null : enclosedBy.toString());
         return fields;
+    }
+
+    /** The larger place it lies in. */
+    @Override
+    public RecordIds linkedRecords(final Map<String, Object> fields) {
+        return new RecordIds(
+                Set.of(),
+                Set.of(),
+                Optional.ofNullable(FieldReader.optionalText(fields, ENCLOSED_BY))
+                        .map(place -> Set.of(PlaceId.parse(place)))
+                        .orElse(Set.of()),
+                Set.of());
     }
 
     @Override

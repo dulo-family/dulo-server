@@ -164,6 +164,14 @@ log. It is there after the record was deleted, and answers 404 only for a record
 existed. A history is read in pages too, newest first unless `order=asc`, and can be filtered by
 `actor`, `from` and `to` like the log.
 
+A page of changes names what it refers to in `related`, so a client can show "Łukasz Wójcik changed
+François Dubois" without reading users or records one by one: `users` has the name of every actor,
+for everyone who may read the changes, and the summaries of the changed records and of every record
+named in their values (a family's partners, an event's place) and removed links follow the rules of
+the records' own responses, leaving out the types the caller can't view. A deleted record or user
+gets the summary of their last state, replayed from their history, with `deleted: true`. In the
+audit log, administrators also get the tree's name in `trees`.
+
 ## Rules for contributors
 
 - **Every write records its changes,** in the same unit of work as the write, after the record is

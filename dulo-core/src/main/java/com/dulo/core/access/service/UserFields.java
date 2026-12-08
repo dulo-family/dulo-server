@@ -22,6 +22,9 @@ public final class UserFields implements RecordFields<User> {
 
     public static final UserFields INSTANCE = new UserFields();
 
+    /** The field that holds the user's name. */
+    public static final String DISPLAY_NAME = "displayName";
+
     private UserFields() {}
 
     private static List<String> keys(final Set<Role> roles) {
@@ -49,7 +52,7 @@ public final class UserFields implements RecordFields<User> {
         fields.put("identityProvider", user.externalIdentity().providerId());
         fields.put("externalSubject", user.externalIdentity().subject());
         fields.put("email", user.email());
-        fields.put("displayName", user.displayName());
+        fields.put(DISPLAY_NAME, user.displayName());
         fields.put("status", user.status().name().toLowerCase(Locale.ROOT));
         fields.put("root", user.root());
         fields.put("claimRoles", keys(user.claimRoles()));

@@ -6,7 +6,9 @@ import com.dulo.domain.audit.ChangeEventQuery;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /** Stores the audit history. Events are only ever appended, never changed or removed. */
 public interface ChangeEventRepository {
@@ -20,6 +22,13 @@ public interface ChangeEventRepository {
 
     /** All events of one record, oldest first: what replaying the record needs. */
     List<ChangeEvent> history(EntityType entityType, String entityId);
+
+    /**
+     * The events of each of the records of one type, oldest first, read together.
+     *
+     * @return the histories by record id; records without events are left out
+     */
+    Map<String, List<ChangeEvent>> histories(EntityType entityType, Collection<String> entityIds);
 
     /** Whether the record has any event, i.e. ever existed. */
     boolean exists(EntityType entityType, String entityId);

@@ -2233,6 +2233,131 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void historiesNameTheActorsAndTheRecords() throws Exception {
+        this.completeSetupIfPending();
+        final String admin =
+                this.client()
+                        .signIn(
+                                "it-history-admin",
+                                "{\"name\": \"Margaret Smith\", \"groups\": [\"family-admins\"]}")
+                        .accessToken();
+        this.enableFeatures(admin, "people", "families", "audit-log");
+        final String editor =
+                this.client()
+                        .signIn("it-history-editor", "{\"name\": \"Łukasz Wójcik\"}")
+                        .accessToken();
+        final String editorId = this.idOf(editor);
+        final String editorPath = "/api/v1/admin/users/" + editorId;
+        final HttpResponse<String> approved =
+                this.call(
+                        "PATCH",
+                        editorPath,
+                        admin,
+                        "{\"status\": \"active\", \"manualRoles\": [\"editor\"]}",
+                        "If-Match",
+                        this.get(editorPath, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(approved.statusCode()).as(approved.body()).isEqualTo(200);
+        assertThat(this.get("/api/v1/admin/users", editor).statusCode()).isEqualTo(403);
+        final String francois =
+                this.createId(
+                        editor,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"François\","
+                                + " \"surname\": \"Dubois\"}], \"sex\": \"male\"}");
+        final String jurgen =
+                this.createId(
+                        editor,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Jürgen\","
+                                + " \"surname\": \"Müller\"}], \"sex\": \"male\"}");
+        final String family =
+                this.createId(
+                        editor,
+                        "/api/v1/families",
+                        "{\"partners\": [\""
+                                + francois
+                                + "\", \""
+                                + jurgen
+                                + "\"], \"relationshipType\": \"married\", \"children\": []}");
+        assertThat(
+                        this.call(
+                                        "DELETE",
+                                        "/api/v1/people/" + jurgen + "?confirmed=true",
+                                        editor,
+                                        null,
+                                        "If-Match",
+                                        "\"0\"")
+                                .statusCode())
+                .isEqualTo(204);
+
+        // The editor reads who changed the family, and the partner it lost, in their last state.
+        final JsonNode history = this.page("/api/v1/families/" + family + "/history", editor);
+        assertThat(history.path("items").findValuesAsString("kind"))
+                .containsExactly("changed", "created");
+        final JsonNode related = history.path("related");
+        assertThat(related.path("users").propertyNames()).containsExactly(editorId);
+        assertThat(related.path("users").path(editorId).path("name").asString())
+                .isEqualTo("Łukasz Wójcik");
+        assertThat(related.path("users").path(editorId).path("deleted").asBoolean()).isFalse();
+        assertThat(related.path("families").path(family).path("partners").valueStream())
+                .extracting(JsonNode::asString)
+                .containsExactly(francois);
+        assertThat(related.path("people").propertyNames())
+                .containsExactlyInAnyOrder(francois, jurgen);
+        assertThat(related.path("people").path(francois).path("deleted").asBoolean()).isFalse();
+        final JsonNode deleted = related.path("people").path(jurgen);
+        assertThat(deleted.path("deleted").asBoolean()).isTrue();
+        assertThat(deleted.path("names").get(0).path("given").asString()).isEqualTo("Jürgen");
+        assertThat(related.path("trees").isEmpty()).isTrue();
+
+        // The audit log names the tree to administrators.
+        final JsonNode treeChange =
+                this.page("/api/v1/audit?entityType=tree&limit=1", admin).path("related");
+        assertThat(treeChange.path("trees").propertyNames()).hasSize(1);
+        assertThat(
+                        treeChange
+                                .path("trees")
+                                .valueStream()
+                                .findFirst()
+                                .orElseThrow()
+                                .path("name")
+                                .asString())
+                .isNotEmpty();
+
+        // Deleted records are replayed in batches: ten take as many queries as one.
+        for (int i = 0; i < 10; i++) {
+            final String person =
+                    this.createId(
+                            editor,
+                            "/api/v1/people",
+                            "{\"names\": [{\"type\": \"birth\", \"given\": \"Emma\","
+                                    + " \"surname\": \"Schmidt "
+                                    + i
+                                    + "\"}], \"sex\": \"female\"}");
+            assertThat(
+                            this.call(
+                                            "DELETE",
+                                            "/api/v1/people/" + person,
+                                            editor,
+                                            null,
+                                            "If-Match",
+                                            "\"0\"")
+                                    .statusCode())
+                    .isEqualTo(204);
+        }
+        final String deletions = "/api/v1/audit?entityType=person&actor=" + editorId + "&limit=";
+        // Newest first: each person's deletion, then their creation.
+        final JsonNode ten = this.page(deletions + 20, editor);
+        assertThat(ten.path("items").findValuesAsString("kind")).startsWith("deleted", "created");
+        assertThat(ten.path("related").path("people").propertyNames()).hasSize(10);
+        assertThat(ten.path("related").path("people").findValues("deleted"))
+                .extracting(JsonNode::asBoolean)
+                .containsOnly(true);
+        assertThat(this.statements(deletions + 20, editor))
+                .isEqualTo(this.statements(deletions + 2, editor));
+    }
+
+    @Test
     void restoreLifecycle() throws Exception {
         this.completeSetupIfPending();
         final String admin = this.signInAsAdmin("it-restore-admin");

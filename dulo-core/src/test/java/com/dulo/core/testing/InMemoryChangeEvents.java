@@ -13,8 +13,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Keeps the audit history in a list, filtered like the real adapter. */
 public final class InMemoryChangeEvents implements ChangeEventRepository {
@@ -39,6 +42,17 @@ public final class InMemoryChangeEvents implements ChangeEventRepository {
         return this.events.stream()
                 .filter(e -> e.entityType() == entityType && e.entityId().equals(entityId))
                 .toList();
+    }
+
+    @Override
+    public Map<String, List<ChangeEvent>> histories(
+            final EntityType entityType, final Collection<String> entityIds) {
+        final Map<String, List<ChangeEvent>> histories = new LinkedHashMap<>();
+        this.events.stream()
+                .filter(e -> e.entityType() == entityType && entityIds.contains(e.entityId()))
+                .forEach(e ->
+                        histories.computeIfAbsent(e.entityId(), _ -> new ArrayList<>()).add(e));
+        return histories;
     }
 
     @Override

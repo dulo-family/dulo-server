@@ -20,14 +20,15 @@ public record PlaceSummaryResponse(
         String id,
         String name,
         @KeysOf(PlaceType.class) String type,
-        @Schema(description = "The id of the larger place it lies in.")
-                @Nullable String enclosedBy) {
+        @Schema(description = "The id of the larger place it lies in.") @Nullable String enclosedBy,
+        @Schema(description = RelatedResponse.DELETED_DESCRIPTION) boolean deleted) {
 
     static PlaceSummaryResponse from(final PlaceSummary place) {
         return new PlaceSummaryResponse(
                 place.id().toString(),
                 place.name(),
                 place.type().key(),
-                Optional.ofNullable(place.enclosedBy()).map(PlaceId::toString).orElse(null));
+                Optional.ofNullable(place.enclosedBy()).map(PlaceId::toString).orElse(null),
+                place.deleted());
     }
 }

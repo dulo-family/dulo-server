@@ -8,6 +8,7 @@ import com.dulo.domain.user.UserQuery;
 import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +23,9 @@ public interface UserRepository {
     Map<UserStatus, Long> countByStatus(UserQuery query);
 
     Optional<User> findById(UserId id);
+
+    /** The users with these ids, in any order; ids without a user are left out. */
+    List<User> findAll(Collection<UserId> ids);
 
     Optional<User> findByExternalIdentity(ExternalIdentity identity);
 

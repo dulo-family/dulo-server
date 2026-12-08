@@ -2,6 +2,7 @@ package com.dulo.core.event.service;
 
 import com.dulo.core.audit.recording.FieldReader;
 import com.dulo.core.audit.recording.RestorableFields;
+import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.date.DateModifier;
 import com.dulo.domain.date.GenealogicalDate;
@@ -19,6 +20,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /** Events in the audit history. */
 public final class EventFields implements RestorableFields<Event> {
@@ -137,6 +140,28 @@ public final class EventFields implements RestorableFields<Event> {
                                         "role", participant.role().key()))
                         .toList());
         return fields;
+    }
+
+    /** The participants, the place and the family. */
+    @Override
+    public RecordIds linkedRecords(final Map<String, Object> fields) {
+        return new RecordIds(
+                Set.copyOf(
+                        FieldReader.list(
+                                fields,
+                                PARTICIPANTS,
+                                participant ->
+                                        PersonId.parse(
+                                                FieldReader.text(
+                                                        FieldReader.asMap(participant),
+                                                        "person")))),
+                Optional.ofNullable(FieldReader.optionalText(fields, FAMILY))
+                        .map(family -> Set.of(FamilyId.parse(family)))
+                        .orElse(Set.of()),
+                Optional.ofNullable(FieldReader.optionalText(fields, PLACE))
+                        .map(place -> Set.of(PlaceId.parse(place)))
+                        .orElse(Set.of()),
+                Set.of());
     }
 
     @Override

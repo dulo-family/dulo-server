@@ -8,8 +8,10 @@ import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.service.AuditLogService;
 import com.dulo.core.event.port.out.EventRepository;
+import com.dulo.core.event.service.EventFields;
 import com.dulo.core.event.service.EventService;
 import com.dulo.core.family.port.out.FamilyRepository;
+import com.dulo.core.family.service.FamilyFields;
 import com.dulo.core.family.service.FamilyService;
 import com.dulo.core.identity.port.out.IdentityProvidersPort;
 import com.dulo.core.identity.port.out.SignInsPort;
@@ -18,10 +20,14 @@ import com.dulo.core.identity.service.IdentityProviderService;
 import com.dulo.core.identity.service.SignInService;
 import com.dulo.core.identity.service.SigningKeyService;
 import com.dulo.core.person.port.out.PersonRepository;
+import com.dulo.core.person.service.PersonFields;
 import com.dulo.core.person.service.PersonService;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.place.service.PlaceFields;
 import com.dulo.core.place.service.PlaceService;
 import com.dulo.core.related.port.out.RelatedRecordsRepository;
+import com.dulo.core.related.service.HistoryRelatedReader;
+import com.dulo.core.related.service.RecordTypes;
 import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.server.port.in.ServerInfo;
 import com.dulo.core.server.service.ServerInfoService;
@@ -70,8 +76,9 @@ public class CoreServicesConfiguration {
     AuditLogService auditLogService(
             final ChangeEventRepository events,
             final AccessPolicy accessPolicy,
+            final HistoryRelatedReader history,
             final UnitOfWork unitOfWork) {
-        return new AuditLogService(events, accessPolicy, unitOfWork);
+        return new AuditLogService(events, accessPolicy, history, unitOfWork);
     }
 
     @Bean
@@ -91,6 +98,7 @@ public class CoreServicesConfiguration {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new EventService(
@@ -101,6 +109,7 @@ public class CoreServicesConfiguration {
                 changes,
                 accessPolicy,
                 related,
+                history,
                 recorder,
                 unitOfWork);
     }
@@ -113,10 +122,37 @@ public class CoreServicesConfiguration {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new FamilyService(
-                families, people, events, changes, accessPolicy, related, recorder, unitOfWork);
+                families,
+                people,
+                events,
+                changes,
+                accessPolicy,
+                related,
+                history,
+                recorder,
+                unitOfWork);
+    }
+
+    @Bean
+    HistoryRelatedReader historyRelatedReader(
+            final RelatedRecordsReader records,
+            final ChangeEventRepository events,
+            final UserRepository users,
+            final TreeSettingsRepository trees) {
+        return new HistoryRelatedReader(
+                records,
+                events,
+                users,
+                trees,
+                new RecordTypes(
+                        PersonFields.INSTANCE,
+                        FamilyFields.INSTANCE,
+                        PlaceFields.INSTANCE,
+                        EventFields.INSTANCE));
     }
 
     @Bean
@@ -132,10 +168,19 @@ public class CoreServicesConfiguration {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new PersonService(
-                people, families, events, changes, accessPolicy, related, recorder, unitOfWork);
+                people,
+                families,
+                events,
+                changes,
+                accessPolicy,
+                related,
+                history,
+                recorder,
+                unitOfWork);
     }
 
     @Bean
@@ -145,10 +190,11 @@ public class CoreServicesConfiguration {
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new PlaceService(
-                places, events, changes, accessPolicy, related, recorder, unitOfWork);
+                places, events, changes, accessPolicy, related, history, recorder, unitOfWork);
     }
 
     @Bean

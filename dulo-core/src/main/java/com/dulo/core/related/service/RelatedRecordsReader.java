@@ -23,11 +23,6 @@ public class RelatedRecordsReader {
         this.repository = repository;
     }
 
-    private static <T> Set<T> ifViewable(
-            final Set<Feature> viewable, final Feature feature, final Set<T> ids) {
-        return viewable.contains(feature) ? ids : Set.of();
-    }
-
     /**
      * Summaries of the records, of the people the families and events name, and of the places
      * around the places. Types of records the caller may not view are left out: without families or
@@ -37,12 +32,7 @@ public class RelatedRecordsReader {
      */
     public RelatedRecords summarize(final Grant grant, final RecordIds ids) {
         final Set<Feature> viewable = grant.viewable();
-        final RecordIds allowed =
-                new RecordIds(
-                        ifViewable(viewable, Feature.PEOPLE, ids.people()),
-                        ifViewable(viewable, Feature.FAMILIES, ids.families()),
-                        ifViewable(viewable, Feature.PLACES, ids.places()),
-                        ifViewable(viewable, Feature.EVENTS, ids.events()));
+        final RecordIds allowed = ids.viewableBy(viewable);
         if (allowed.isEmpty()) {
             return RelatedRecords.none();
         }

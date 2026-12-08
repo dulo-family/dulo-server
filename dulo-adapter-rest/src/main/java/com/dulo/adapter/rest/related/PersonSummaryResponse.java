@@ -25,7 +25,8 @@ public record PersonSummaryResponse(
                                         + " without view access to events.")
                 @Nullable DateBody birth,
         @Schema(description = "The date of the person's death, found like the birth.")
-                @Nullable DateBody death) {
+                @Nullable DateBody death,
+        @Schema(description = RelatedResponse.DELETED_DESCRIPTION) boolean deleted) {
 
     static PersonSummaryResponse from(final PersonSummary person) {
         return new PersonSummaryResponse(
@@ -33,6 +34,7 @@ public record PersonSummaryResponse(
                 person.names().stream().map(PersonNameBody::from).toList(),
                 person.sex().key(),
                 DateBody.from(person.birth()),
-                DateBody.from(person.death()));
+                DateBody.from(person.death()),
+                person.deleted());
     }
 }

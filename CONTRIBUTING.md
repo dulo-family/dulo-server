@@ -160,7 +160,14 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   controller answers with `WithRelated` for one record and `PageWithRelated` for a page.
   `HasLinksException` and `RestoreConflictException` carry the summaries of the records they name,
   which the `has-links` and `restore-conflict` problems add. A new kind of link goes in
-  `RecordIds.linkedFrom` and in the SQL of `RelatedRecordsPersistenceAdapter`.
+  `RecordIds.linkedFrom` and in the SQL of `RelatedRecordsPersistenceAdapter`, and the field that
+  holds it in its codec's `RecordFields.linkedRecords`.
+- A page of changes (a record's history, the audit log) answers with `HistoryPage`, which
+  `HistoryRelatedReader` builds: the users who made the changes, and the summaries of the changed
+  records and of the records their values and removed links name. A deleted record's summary is
+  replayed from its history and marked `deleted`. Its state is only in the events, so the reader
+  reads in rounds, one per level of deleted records linking to deleted records, each batched by
+  type; the controller answers with `HistoryPageResponse`.
 - Add an integration test to `AbstractApiIT`, which runs on all four databases.
 
 ## Changing the database

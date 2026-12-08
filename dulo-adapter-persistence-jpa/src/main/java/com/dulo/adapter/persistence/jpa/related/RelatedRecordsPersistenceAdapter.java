@@ -145,11 +145,11 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                         () -> new IllegalStateException("Unknown %s '%s'".formatted(what, key)));
     }
 
-    private static @Nullable String text(final Object[] row, final int column) {
+    private static @Nullable String text(final @Nullable Object[] row, final int column) {
         return (String) row[column];
     }
 
-    private static String required(final Object[] row, final int column) {
+    private static String required(final @Nullable Object[] row, final int column) {
         final String value = text(row, column);
         if (value == null) {
             throw new IllegalStateException("Column %d is null".formatted(column));
@@ -158,12 +158,12 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
     }
 
     /** Databases return integers as different types of numbers. */
-    private static @Nullable Integer number(final Object[] row, final int column) {
+    private static @Nullable Integer number(final @Nullable Object[] row, final int column) {
         final Object value = row[column];
         return value == null ? null : ((Number) value).intValue();
     }
 
-    private static @Nullable PartialDate partialDate(final Object[] row, final int at) {
+    private static @Nullable PartialDate partialDate(final @Nullable Object[] row, final int at) {
         final Integer year = number(row, at);
         return year == null
                 ? null
@@ -171,7 +171,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
     }
 
     /** The date in the {@link #DATE_COLUMNS} from the column {@code at} on. */
-    private static @Nullable GenealogicalDate date(final Object[] row, final int at) {
+    private static @Nullable GenealogicalDate date(final @Nullable Object[] row, final int at) {
         final String modifier = text(row, at);
         if (modifier == null) {
             return null;
@@ -203,7 +203,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
         }
         final Map<EventId, EventSummary> events = new LinkedHashMap<>();
         final Map<EventId, List<Participant>> participants = new HashMap<>();
-        for (final Object[] row : this.rows(EVENTS, Map.of("events", keys(ids)))) {
+        for (final @Nullable Object[] row : this.rows(EVENTS, Map.of("events", keys(ids)))) {
             final EventId id = EventId.parse(required(row, 0));
             final List<Participant> of = participants.computeIfAbsent(id, _ -> new ArrayList<>());
             final String person = text(row, 3 + DATE_WIDTH);
@@ -223,7 +223,8 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                             known("event type", required(row, 1), EventType::fromKey),
                             text(row, 2),
                             date(row, 3),
-                            of));
+                            of,
+                            false));
         }
         return events;
     }
@@ -234,7 +235,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
         }
         final Map<FamilyId, FamilySummary> families = new LinkedHashMap<>();
         final Map<FamilyId, List<PersonId>> partners = new HashMap<>();
-        for (final Object[] row : this.rows(FAMILIES, Map.of("families", keys(ids)))) {
+        for (final @Nullable Object[] row : this.rows(FAMILIES, Map.of("families", keys(ids)))) {
             final FamilyId id = FamilyId.parse(required(row, 0));
             final List<PersonId> of = partners.computeIfAbsent(id, _ -> new ArrayList<>());
             final String partner = text(row, 2);
@@ -246,10 +247,8 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                     new FamilySummary(
                             id,
                             of,
-                            known(
-                                    "relationship type",
-                                    required(row, 1),
-                                    RelationshipType::fromKey)));
+                            known("relationship type", required(row, 1), RelationshipType::fromKey),
+                            false));
         }
         return families;
     }
@@ -259,7 +258,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
             return Map.of();
         }
         final Map<PlaceId, PlaceSummary> places = new HashMap<>();
-        for (final Object[] row : this.rows(PLACES, Map.of("places", keys(ids)))) {
+        for (final @Nullable Object[] row : this.rows(PLACES, Map.of("places", keys(ids)))) {
             final PlaceId id = PlaceId.parse(required(row, 0));
             final String enclosedBy = text(row, 3);
             places.put(
@@ -268,7 +267,8 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                             id,
                             required(row, 1),
                             known("place type", required(row, 2), PlaceType::fromKey),
-                            enclosedBy == null ? null : PlaceId.parse(enclosedBy)));
+                            enclosedBy == null ? null : PlaceId.parse(enclosedBy),
+                            false));
         }
         return places;
     }
@@ -311,9 +311,9 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
         } else {
             sql = PEOPLE.formatted(String.join(" union ", wanted));
         }
-        final Map<PersonId, Object[]> firstRows = new LinkedHashMap<>();
+        final Map<PersonId, @Nullable Object[]> firstRows = new LinkedHashMap<>();
         final Map<PersonId, List<PersonName>> names = new HashMap<>();
-        for (final Object[] row : this.rows(sql, parameters)) {
+        for (final @Nullable Object[] row : this.rows(sql, parameters)) {
             final PersonId id = PersonId.parse(required(row, 0));
             firstRows.putIfAbsent(id, row);
             final List<PersonName> of = names.computeIfAbsent(id, _ -> new ArrayList<>());
@@ -338,12 +338,14 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                                 names.get(id),
                                 known("sex", required(row, 1), Sex::fromKey),
                                 withLifeDates ? date(row, AFTER_NAMES) : null,
-                                withLifeDates ? date(row, AFTER_NAMES + DATE_WIDTH) : null)));
+                                withLifeDates ? date(row, AFTER_NAMES + DATE_WIDTH) : null,
+                                false)));
         return people;
     }
 
+    /** The rows of the native query; any column may be null. */
     @SuppressWarnings("unchecked")
-    private List<Object[]> rows(final String sql, final Map<String, ?> parameters) {
+    private List<@Nullable Object[]> rows(final String sql, final Map<String, ?> parameters) {
         final Query query = this.entityManager.createNativeQuery(sql);
         parameters.forEach(query::setParameter);
         return query.getResultList();

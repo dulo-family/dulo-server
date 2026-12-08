@@ -3,6 +3,7 @@ package com.dulo.core.place.service;
 import com.dulo.core.access.service.AccessPolicy;
 import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.audit.port.in.HistoryPage;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
 import com.dulo.core.audit.recording.ChangeSet;
@@ -14,6 +15,7 @@ import com.dulo.core.place.port.in.ManagePlacesUseCase;
 import com.dulo.core.place.port.out.PlaceRepository;
 import com.dulo.core.related.port.in.RecordIds;
 import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.HistoryRelatedReader;
 import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
@@ -57,6 +59,7 @@ public class PlaceService implements ManagePlacesUseCase {
     private final ChangeEventRepository events;
     private final AccessPolicy accessPolicy;
     private final RelatedRecordsReader related;
+    private final HistoryRelatedReader history;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -66,6 +69,7 @@ public class PlaceService implements ManagePlacesUseCase {
             final ChangeEventRepository events,
             final AccessPolicy accessPolicy,
             final RelatedRecordsReader related,
+            final HistoryRelatedReader history,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.places = places;
@@ -73,6 +77,7 @@ public class PlaceService implements ManagePlacesUseCase {
         this.events = events;
         this.accessPolicy = accessPolicy;
         this.related = related;
+        this.history = history;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -261,14 +266,16 @@ public class PlaceService implements ManagePlacesUseCase {
     }
 
     @Override
-    public CursorPage<ChangeEvent> placeHistory(
+    public HistoryPage placeHistory(
             final UserId caller,
             final PlaceId id,
             final HistoryFilter filter,
             final PageRequest<ChangeSort> page) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.VIEW);
-            return Histories.page(this.events, EntityType.PLACE, id, "Place", filter, page);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.VIEW);
+            return this.history.page(
+                    grant,
+                    Histories.page(this.events, EntityType.PLACE, id, "Place", filter, page));
         });
     }
 

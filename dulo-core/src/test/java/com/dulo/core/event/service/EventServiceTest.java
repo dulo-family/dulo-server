@@ -96,6 +96,7 @@ class EventServiceTest {
                                         birth.id(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items()
                                 .getFirst()
                                 .changes())
@@ -133,6 +134,7 @@ class EventServiceTest {
                                         birth.id(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .extracting(ChangeEvent::kind)
                 .containsExactly(ChangeKind.CREATED, ChangeKind.CHANGED, ChangeKind.DELETED);
@@ -352,6 +354,7 @@ class EventServiceTest {
                                         EventId.newId(),
                                         HistoryFilter.all(),
                                         Requests.WHOLE_HISTORY)
+                                .changes()
                                 .items())
                 .isInstanceOf(NotFoundException.class);
     }

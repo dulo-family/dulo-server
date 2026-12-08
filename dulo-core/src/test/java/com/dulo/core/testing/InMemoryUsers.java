@@ -13,6 +13,7 @@ import com.dulo.domain.user.UserSort;
 import com.dulo.domain.user.UserStatus;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -62,6 +63,11 @@ public final class InMemoryUsers implements UserRepository {
     @Override
     public Optional<User> findById(final UserId id) {
         return Optional.ofNullable(this.users.get(id));
+    }
+
+    @Override
+    public List<User> findAll(final Collection<UserId> ids) {
+        return this.users.values().stream().filter(u -> ids.contains(u.id())).toList();
     }
 
     @Override

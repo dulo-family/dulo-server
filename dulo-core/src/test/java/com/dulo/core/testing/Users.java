@@ -6,6 +6,8 @@ import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserStatus;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Instant;
 import java.util.Set;
 
@@ -18,10 +20,16 @@ public final class Users {
 
     /** A new user with the given status and manual roles, not stored yet. */
     public static User user(final UserStatus status, final Role... roles) {
+        return named(null, status, roles);
+    }
+
+    /** A new user with the name the identity provider reports, not stored yet. */
+    public static User named(
+            final @Nullable String name, final UserStatus status, final Role... roles) {
         return User.register(
                         new ExternalIdentity("test", UserId.newId().toString()),
                         null,
-                        null,
+                        name,
                         status,
                         Set.of(),
                         NOW)

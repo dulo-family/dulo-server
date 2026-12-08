@@ -502,7 +502,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
+                  "$ref" : "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -1044,7 +1044,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
+                  "$ref" : "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -1715,7 +1715,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
+                  "$ref" : "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -2443,7 +2443,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
+                  "$ref" : "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -3114,7 +3114,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseChangeEvent"
+                  "$ref" : "#/components/schemas/HistoryPage"
                 }
               }
             },
@@ -3942,6 +3942,10 @@
               "type" : "null"
             } ]
           },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether the record is deleted. Only change histories name deleted records, and show them as they were last."
+          },
           "id" : {
             "type" : "string"
           },
@@ -3956,7 +3960,7 @@
             "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ]
           }
         },
-        "required" : [ "id", "participants", "type" ]
+        "required" : [ "deleted", "id", "participants", "type" ]
       },
       "Family" : {
         "type" : "object",
@@ -4017,6 +4021,10 @@
         "type" : "object",
         "description" : "A family, without the children. Its partners are among the related people.",
         "properties" : {
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether the record is deleted. Only change histories name deleted records, and show them as they were last."
+          },
           "id" : {
             "type" : "string"
           },
@@ -4032,7 +4040,7 @@
             "enum" : [ "civil-union", "married", "partners", "unknown" ]
           }
         },
-        "required" : [ "id", "partners", "relationshipType" ]
+        "required" : [ "deleted", "id", "partners", "relationshipType" ]
       },
       "FeatureAccess" : {
         "type" : "object",
@@ -4113,6 +4121,71 @@
           }
         },
         "required" : [ "modifier" ]
+      },
+      "HistoryPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChangeEvent"
+            }
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/HistoryRelated",
+            "description" : "The names of the users and records the changes refer to."
+          }
+        },
+        "required" : [ "items", "related" ]
+      },
+      "HistoryRelated" : {
+        "type" : "object",
+        "description" : "Short summaries of what the changes are about, by type and id: the changed records, the records named in their values and removed links, and, as for the records' own responses, the people of the families and events and the places around the places. Deleted records are shown as they were last. A type the caller can't view, or whose feature is off, is left out: show its ids as hidden records. The users are named for everyone who may read the changes.",
+        "properties" : {
+          "events" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/EventSummary"
+            }
+          },
+          "families" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/FamilySummary"
+            }
+          },
+          "people" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/PersonSummary"
+            }
+          },
+          "places" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/PlaceSummary"
+            }
+          },
+          "trees" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/TreeSummary"
+            },
+            "description" : "The tree, if changes are about its settings."
+          },
+          "users" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/UserSummary"
+            },
+            "description" : "The users who made the changes, and the users the changes are about."
+          }
+        },
+        "required" : [ "events", "families", "people", "places", "trees", "users" ]
       },
       "IdentityProviderResponse" : {
         "type" : "object",
@@ -4254,22 +4327,6 @@
           }
         },
         "required" : [ "claimRoles", "id", "lastSignIn", "manualRoles", "permissions", "provider", "roles", "root", "status" ]
-      },
-      "PageResponseChangeEvent" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ChangeEvent"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
-          }
-        },
-        "required" : [ "items" ]
       },
       "PageWithRelatedEvent" : {
         "type" : "object",
@@ -4485,6 +4542,10 @@
               "type" : "null"
             } ]
           },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether the record is deleted. Only change histories name deleted records, and show them as they were last."
+          },
           "id" : {
             "type" : "string"
           },
@@ -4500,7 +4561,7 @@
             "enum" : [ "female", "male", "other", "unknown" ]
           }
         },
-        "required" : [ "id", "names", "sex" ]
+        "required" : [ "deleted", "id", "names", "sex" ]
       },
       "Place" : {
         "type" : "object",
@@ -4563,6 +4624,10 @@
         "type" : "object",
         "description" : "A place, without the coordinates. The places it lies in are among the related places, up to the outermost one.",
         "properties" : {
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether the record is deleted. Only change histories name deleted records, and show them as they were last."
+          },
           "enclosedBy" : {
             "type" : [ "string", "null" ],
             "description" : "The id of the larger place it lies in."
@@ -4578,7 +4643,7 @@
             "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
           }
         },
-        "required" : [ "id", "name", "type" ]
+        "required" : [ "deleted", "id", "name", "type" ]
       },
       "ProblemDetail" : {
         "type" : "object",
@@ -4823,6 +4888,19 @@
         },
         "required" : [ "features", "id", "name", "version" ]
       },
+      "TreeSummary" : {
+        "type" : "object",
+        "description" : "The family tree, by name only.",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "UserChangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -4877,6 +4955,24 @@
           }
         },
         "required" : [ "counts", "items" ]
+      },
+      "UserSummary" : {
+        "type" : "object",
+        "description" : "A user, by name only.",
+        "properties" : {
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether the user is deleted; the name is then the one they had last."
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ],
+            "description" : "The name the identity provider reported at the user's last sign-in. Null without one."
+          }
+        },
+        "required" : [ "deleted", "id" ]
       },
       "WithRelatedEvent" : {
         "type" : "object",

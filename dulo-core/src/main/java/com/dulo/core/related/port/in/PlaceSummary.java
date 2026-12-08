@@ -12,8 +12,10 @@ import java.util.Objects;
  * A place, without the coordinates.
  *
  * @param enclosedBy the larger place it lies in
+ * @param deleted whether the place is deleted: the summary then shows its last state
  */
-public record PlaceSummary(PlaceId id, String name, PlaceType type, @Nullable PlaceId enclosedBy) {
+public record PlaceSummary(
+        PlaceId id, String name, PlaceType type, @Nullable PlaceId enclosedBy, boolean deleted) {
 
     public PlaceSummary {
         Objects.requireNonNull(id, "id");
@@ -22,6 +24,11 @@ public record PlaceSummary(PlaceId id, String name, PlaceType type, @Nullable Pl
     }
 
     public static PlaceSummary of(final Place place) {
-        return new PlaceSummary(place.id(), place.name(), place.type(), place.enclosedBy());
+        return new PlaceSummary(place.id(), place.name(), place.type(), place.enclosedBy(), false);
+    }
+
+    /** A deleted place, in its last state. */
+    public static PlaceSummary deleted(final Place place) {
+        return new PlaceSummary(place.id(), place.name(), place.type(), place.enclosedBy(), true);
     }
 }
