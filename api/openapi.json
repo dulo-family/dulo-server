@@ -1220,6 +1220,14 @@
         "description" : "In the order they were created, to the millisecond, oldest first unless `order=desc`. In pages.",
         "operationId" : "families",
         "parameters" : [ {
+          "description" : "Only families whose partners together have every word of this text in their names: each word may match another partner, so `lucía françois` finds the couple. Children don't count; `member` finds the families a person is a child in. All names and all their parts count. Case and accents don't count, and Cyrillic and Latin letters match each other: `ivan` finds `Иван` and `Iván`. At most 100 characters.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
           "description" : "Only families with this person as a partner or child.",
           "in" : "query",
           "name" : "member",
@@ -1275,7 +1283,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1342,7 +1350,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1403,7 +1411,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1500,7 +1508,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1586,7 +1594,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1721,7 +1729,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -1818,7 +1826,7 @@
                 }
               }
             },
-            "description" : "An invalid id, body, order, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
+            "description" : "An invalid id, body, order, search, cursor or limit, or a cursor from another order. The problem type is `urn:dulo:problem:validation`."
           },
           "403" : {
             "content" : {
@@ -2614,6 +2622,14 @@
           "description" : "Only places whose name contains every word of this text. Case and accents don't count, and Cyrillic and Latin letters match each other: `ivan` finds `Иван` and `Iván`. At most 100 characters.",
           "in" : "query",
           "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Only the places that lie directly in this place, such as the towns of a county, without the places in those towns.",
+          "in" : "query",
+          "name" : "enclosedBy",
           "required" : false,
           "schema" : {
             "type" : [ "string", "null" ]

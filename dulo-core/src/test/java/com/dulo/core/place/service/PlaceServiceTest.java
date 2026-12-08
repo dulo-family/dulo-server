@@ -112,12 +112,14 @@ class PlaceServiceTest {
                         .places(
                                 this.editor,
                                 null,
+                                null,
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 2))
                         .value();
         final CursorPage<Place> second =
                 this.service
                         .places(
                                 this.editor,
+                                null,
                                 null,
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 2))
                         .value();
@@ -130,6 +132,7 @@ class PlaceServiceTest {
                                 .places(
                                         this.editor,
                                         " BER ",
+                                        null,
                                         PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
                                 .value()
                                 .items())
@@ -139,14 +142,70 @@ class PlaceServiceTest {
                         this.service.places(
                                 this.editor,
                                 null,
+                                null,
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, "nonsense!", 50)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() ->
                         this.service.places(
                                 this.editor,
                                 "x".repeat(101),
+                                null,
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50)))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void listsThePlacesDirectlyInsideAPlace() {
+        final Place mexico = this.service.createPlace(this.editor, content("México", null)).value();
+        final Place jalisco =
+                this.service.createPlace(this.editor, content("Jalisco", mexico.id())).value();
+        final Place zapopan =
+                this.service.createPlace(this.editor, content("Zapopan", jalisco.id())).value();
+        final Place guadalajara =
+                this.service.createPlace(this.editor, content("Guadalajara", jalisco.id())).value();
+        this.service.createPlace(this.editor, content("Cementerio de Mezquitán", guadalajara.id()));
+        this.service.createPlace(this.editor, content("Lyon", null));
+
+        final CursorPage<Place> first =
+                this.service
+                        .places(
+                                this.editor,
+                                null,
+                                jalisco.id(),
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 1))
+                        .value();
+        final CursorPage<Place> second =
+                this.service
+                        .places(
+                                this.editor,
+                                null,
+                                jalisco.id(),
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 1))
+                        .value();
+
+        assertThat(first.items()).containsExactly(guadalajara);
+        assertThat(second.items()).containsExactly(zapopan);
+        assertThat(second.next()).isNull();
+        assertThat(
+                        this.service
+                                .places(
+                                        this.editor,
+                                        "zap",
+                                        jalisco.id(),
+                                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                                .value()
+                                .items())
+                .containsExactly(zapopan);
+        assertThat(
+                        this.service
+                                .places(
+                                        this.editor,
+                                        "zap",
+                                        mexico.id(),
+                                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                                .value()
+                                .items())
+                .isEmpty();
     }
 
     @Test

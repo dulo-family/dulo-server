@@ -39,6 +39,7 @@ import com.dulo.domain.person.PersonId;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
+import com.dulo.domain.shared.SearchText;
 import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
@@ -87,13 +88,15 @@ public class FamilyService implements ManageFamiliesUseCase {
     @Override
     public Related<CursorPage<Family>> families(
             final UserId caller,
+            final @Nullable String search,
             final @Nullable PersonId member,
             final PageRequest<FamilySort> page) {
+        final List<String> terms = SearchText.terms(search);
         return this.unitOfWork.read(() -> {
             final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.VIEW);
             return this.related.withPage(
                     grant,
-                    page.page(this.families.find(member, page), FamilySort::position),
+                    page.page(this.families.find(terms, member, page), FamilySort::position),
                     RecordIds::linkedFrom);
         });
     }

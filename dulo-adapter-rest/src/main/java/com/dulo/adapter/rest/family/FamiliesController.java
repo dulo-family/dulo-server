@@ -62,8 +62,8 @@ import java.time.Instant;
 @ApiResponse(
         responseCode = "400",
         description =
-                "An invalid id, body, order, cursor or limit, or a cursor from another order. The"
-                        + " problem type is `urn:dulo:problem:validation`.",
+                "An invalid id, body, order, search, cursor or limit, or a cursor from another"
+                        + " order. The problem type is `urn:dulo:problem:validation`.",
         content =
                 @Content(
                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -104,6 +104,17 @@ class FamiliesController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageWithRelated<FamilyResponse> families(
             final Principal principal,
+            @Parameter(
+                            description =
+                                    "Only families whose partners together have every word"
+                                            + " of this text in their names: each word may match"
+                                            + " another partner, so `lucía françois` finds the"
+                                            + " couple. Children don't count; `member` finds the"
+                                            + " families a person is a child in. All names and all"
+                                            + " their parts count."
+                                            + ListParameters.SEARCH_DESCRIPTION)
+                    @RequestParam(name = "q")
+                    final @Nullable String search,
             @Parameter(description = "Only families with this person as a partner or child.")
                     @RequestParam
                     final @Nullable String member,
@@ -119,6 +130,7 @@ class FamiliesController {
         return PageWithRelated.from(
                 this.families.families(
                         Callers.id(principal),
+                        search,
                         member == null ? null : PersonId.parse(member),
                         ListParameters.page(FamilySort.CREATED, order, after, limit)),
                 FamilyResponse::from);

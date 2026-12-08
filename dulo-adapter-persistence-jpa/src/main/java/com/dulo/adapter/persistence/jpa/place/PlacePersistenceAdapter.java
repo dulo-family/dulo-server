@@ -12,6 +12,8 @@ import com.dulo.domain.shared.ConcurrentModificationException;
 
 import jakarta.persistence.EntityManager;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,8 +57,14 @@ class PlacePersistenceAdapter implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(final List<String> terms, final PageRequest<PlaceSort> page) {
+    public List<Place> find(
+            final List<String> terms,
+            final @Nullable PlaceId enclosedBy,
+            final PageRequest<PlaceSort> page) {
         final Keyset keyset = new Keyset();
+        if (enclosedBy != null) {
+            keyset.where("p.enclosedBy = :enclosedBy", Map.of("enclosedBy", enclosedBy.toString()));
+        }
         for (int i = 0; i < terms.size(); i++) {
             keyset.where(
                     "p.searchKey like :term%d%s".formatted(i, Keyset.escape()),

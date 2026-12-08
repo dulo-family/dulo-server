@@ -27,7 +27,9 @@ import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.family.RelationshipType;
+import com.dulo.domain.person.NameType;
 import com.dulo.domain.person.PersonId;
+import com.dulo.domain.person.PersonName;
 import com.dulo.domain.person.Sex;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
@@ -35,6 +37,7 @@ import com.dulo.domain.shared.NotFoundException;
 import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -54,6 +57,32 @@ class FamilyServiceTest {
                 .personService()
                 .createPerson(this.editor, new PersonContent(List.of(), Sex.UNKNOWN, null))
                 .id();
+    }
+
+    private PersonId named(final String given, final String surname) {
+        return this.tree
+                .personService()
+                .createPerson(
+                        this.editor,
+                        new PersonContent(
+                                List.of(PersonName.of(NameType.BIRTH, given, surname)),
+                                Sex.UNKNOWN,
+                                null))
+                .id();
+    }
+
+    private List<FamilyId> search(final @Nullable String search, final @Nullable PersonId member) {
+        return this.service
+                .families(
+                        this.editor,
+                        search,
+                        member,
+                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 50))
+                .value()
+                .items()
+                .stream()
+                .map(Family::id)
+                .toList();
     }
 
     private FamilyContent parentsWithChild() {
@@ -127,12 +156,14 @@ class FamilyServiceTest {
                         .families(
                                 this.editor,
                                 null,
+                                null,
                                 PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 1))
                         .value();
         final CursorPage<Family> second =
                 this.service
                         .families(
                                 this.editor,
+                                null,
                                 null,
                                 PageRequest.of(FamilySort.CREATED, SortOrder.ASC, first.next(), 1))
                         .value();
@@ -143,6 +174,7 @@ class FamilyServiceTest {
                         this.service
                                 .families(
                                         this.editor,
+                                        null,
                                         null,
                                         PageRequest.of(
                                                 FamilySort.CREATED, SortOrder.DESC, null, 50))
@@ -156,12 +188,48 @@ class FamilyServiceTest {
                         this.service
                                 .families(
                                         this.editor,
+                                        null,
                                         this.mother,
                                         PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 50))
                                 .value()
                                 .items())
                 .extracting(Family::id)
                 .containsExactly(family.id());
+    }
+
+    @Test
+    void searchesTheNamesOfPartners() {
+        final PersonId lucia = this.named("Lucía", "Hernández");
+        final PersonId francois = this.named("François", "Dubois");
+        final PersonId ivan = this.named("Иван", "Петров");
+        final PersonId jurgen = this.named("Jürgen", "Müller");
+        final Family couple =
+                this.service
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(lucia, francois),
+                                        RelationshipType.MARRIED,
+                                        List.of(new Child(ivan, ChildRelation.ADOPTED))))
+                        .value();
+        final Family single =
+                this.service
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(jurgen), RelationshipType.UNKNOWN, List.of()))
+                        .value();
+
+        // Each word may match another partner; children don't count.
+        assertThat(this.search("LUCIA françois", null)).containsExactly(couple.id());
+        assertThat(this.search("ivan", null)).isEmpty();
+        assertThat(this.search(null, ivan)).containsExactly(couple.id());
+        assertThat(this.search("muller", null)).containsExactly(single.id());
+        assertThat(this.search("lucia muller", null)).isEmpty();
+        assertThat(this.search("hernandez", jurgen)).isEmpty();
+        assertThat(this.search(null, jurgen)).containsExactly(single.id());
+        assertThatThrownBy(() -> this.search("x".repeat(101), null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

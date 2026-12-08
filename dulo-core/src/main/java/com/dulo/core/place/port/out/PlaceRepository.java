@@ -5,6 +5,8 @@ import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceSort;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -19,8 +21,9 @@ public interface PlaceRepository {
      *
      * @param terms folded words that must each be in the place's {@link Place#searchKey()}; none
      *     for all
+     * @param enclosedBy only the places that lie directly in this place, or null for all
      */
-    List<Place> find(List<String> terms, PageRequest<PlaceSort> page);
+    List<Place> find(List<String> terms, @Nullable PlaceId enclosedBy, PageRequest<PlaceSort> page);
 
     /** The places that lie directly in the place, sorted like {@link #find}. */
     List<Place> findEnclosedBy(PlaceId id);

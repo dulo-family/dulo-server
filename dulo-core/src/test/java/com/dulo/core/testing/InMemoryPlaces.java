@@ -8,6 +8,8 @@ import com.dulo.domain.place.PlaceSort;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.PagePosition;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,9 +30,13 @@ public final class InMemoryPlaces implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(final List<String> terms, final PageRequest<PlaceSort> page) {
+    public List<Place> find(
+            final List<String> terms,
+            final @Nullable PlaceId enclosedBy,
+            final PageRequest<PlaceSort> page) {
         return Pages.read(
                 this.places.values().stream()
+                        .filter(p -> enclosedBy == null || enclosedBy.equals(p.enclosedBy()))
                         .filter(p -> terms.stream().allMatch(p.searchKey()::contains))
                         .toList(),
                 p -> new PagePosition(p.sortName(), p.id().value()),

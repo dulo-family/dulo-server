@@ -371,6 +371,7 @@ abstract class AbstractUpgradeIT {
                         this.read(() ->
                                 places.find(
                                         List.of("balgar"),
+                                        null,
                                         new PageRequest<>(
                                                 PlaceSort.NAME, SortOrder.ASC, null, 10))))
                 .extracting(Place::id)
@@ -379,6 +380,7 @@ abstract class AbstractUpgradeIT {
                         this.read(() ->
                                 places.find(
                                         List.of(),
+                                        null,
                                         new PageRequest<>(
                                                 PlaceSort.NAME, SortOrder.ASC, null, 10))))
                 .extracting(Place::id)

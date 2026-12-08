@@ -28,12 +28,16 @@ public interface ManagePlacesUseCase {
      *
      * @param search words that the name must all contain, ignoring case and accents, and matching
      *     across Cyrillic and Latin letters; null for all
+     * @param enclosedBy only the places that lie directly in this place; null for all
      * @throws IllegalArgumentException for a search longer than {@link
      *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view places
      */
     Related<CursorPage<Place>> places(
-            UserId caller, @Nullable String search, PageRequest<PlaceSort> page);
+            UserId caller,
+            @Nullable String search,
+            @Nullable PlaceId enclosedBy,
+            PageRequest<PlaceSort> page);
 
     /**
      * Needs view access.

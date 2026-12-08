@@ -29,11 +29,19 @@ public interface ManageFamiliesUseCase {
     /**
      * One page of families, in the order they were created, to the millisecond. Needs view access.
      *
+     * @param search words that must each be in a name of one of the family's partners, not
+     *     necessarily the same one, ignoring case and accents, and matching across Cyrillic and
+     *     Latin letters; null for all
      * @param member only families with this person as a partner or child; null for all
+     * @throws IllegalArgumentException for a search longer than {@link
+     *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view families
      */
     Related<CursorPage<Family>> families(
-            UserId caller, @Nullable PersonId member, PageRequest<FamilySort> page);
+            UserId caller,
+            @Nullable String search,
+            @Nullable PersonId member,
+            PageRequest<FamilySort> page);
 
     /**
      * Needs view access.
