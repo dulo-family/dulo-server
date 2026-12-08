@@ -1,5 +1,6 @@
 package com.dulo.adapter.rest.admin;
 
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserChange;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.user.UserStatus;
@@ -15,10 +16,8 @@ import java.util.stream.Collectors;
 
 /** Left-out values stay as they are. */
 record UserChangeRequest(
-        @Schema(
-                        description =
-                                "`active` approves a pending user or reactivates a disabled one.",
-                        allowableValues = {"active", "pending", "disabled"})
+        @Schema(description = "`active` approves a pending user or reactivates a disabled one.")
+                @KeysOf(UserStatus.class)
                 @Nullable String status,
         @Schema(
                         description =

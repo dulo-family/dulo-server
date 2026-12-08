@@ -1,5 +1,8 @@
 package com.dulo.adapter.rest.person;
 
+import com.dulo.adapter.rest.genealogy.PersonNameBody;
+import com.dulo.adapter.rest.openapi.KeysOf;
+import com.dulo.adapter.rest.request.RequestBodies;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.domain.person.Sex;
 
@@ -13,16 +16,14 @@ import java.util.List;
 record PersonRequest(
         @Schema(description = "The person's names, the primary one first; may be empty.")
                 List<PersonNameBody> names,
-        @Schema(allowableValues = {"female", "male", "other", "unknown"}) String sex,
+        @KeysOf(Sex.class) String sex,
         @Nullable String notes) {
 
     /**
      * @throws IllegalArgumentException for missing or invalid values
      */
     PersonContent toContent() {
-        if (this.names == null || this.sex == null) {
-            throw new IllegalArgumentException("'names' and 'sex' are required");
-        }
+        RequestBodies.requirePresent("'names' and 'sex' are required", this.names, this.sex);
         return new PersonContent(
                 this.names.stream().map(PersonNameBody::toName).toList(),
                 Sex.fromKey(this.sex)

@@ -1,6 +1,7 @@
 package com.dulo.core.family.port.in;
 
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
@@ -20,7 +21,8 @@ import java.util.List;
 
 /**
  * Lists, reads and changes families. Needs the {@code families} feature, with the access each
- * method names.
+ * method names. Records and pages come with summaries of the records they link to, of the types the
+ * caller may view, read in the same unit of work.
  */
 public interface ManageFamiliesUseCase {
 
@@ -30,7 +32,7 @@ public interface ManageFamiliesUseCase {
      * @param member only families with this person as a partner or child; null for all
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view families
      */
-    CursorPage<Family> families(
+    Related<CursorPage<Family>> families(
             UserId caller, @Nullable PersonId member, PageRequest<FamilySort> page);
 
     /**
@@ -38,14 +40,14 @@ public interface ManageFamiliesUseCase {
      *
      * @throws com.dulo.domain.shared.NotFoundException if the family doesn't exist
      */
-    Family family(UserId caller, FamilyId id);
+    Related<Family> family(UserId caller, FamilyId id);
 
     /**
      * Needs create access.
      *
      * @throws IllegalArgumentException if a partner or child doesn't exist
      */
-    Family createFamily(UserId caller, FamilyContent content);
+    Related<Family> createFamily(UserId caller, FamilyContent content);
 
     /**
      * Replaces everything about the family. Needs edit access.
@@ -55,7 +57,8 @@ public interface ManageFamiliesUseCase {
      * @throws com.dulo.domain.shared.ConcurrentModificationException if the version is stale
      * @throws IllegalArgumentException if a partner or child doesn't exist
      */
-    Family replaceFamily(UserId caller, FamilyId id, long expectedVersion, FamilyContent content);
+    Related<Family> replaceFamily(
+            UserId caller, FamilyId id, long expectedVersion, FamilyContent content);
 
     /**
      * Deletes the family; its people stay. Needs delete access.
@@ -86,7 +89,7 @@ public interface ManageFamiliesUseCase {
      * @throws com.dulo.core.shared.port.in.RestoreConflictException if some links can't come back
      *     and the restore is not confirmed
      */
-    Family restoreFamily(
+    Related<Family> restoreFamily(
             UserId caller,
             FamilyId id,
             ChangeEventId eventId,

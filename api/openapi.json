@@ -68,7 +68,7 @@
           "name" : "level",
           "required" : false,
           "schema" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "enum" : [ "none", "viewer", "contributor", "editor", "admin" ]
           }
         }, {
@@ -85,8 +85,8 @@
           "name" : "status",
           "required" : false,
           "schema" : {
-            "type" : "string",
-            "enum" : [ "pending", "active", "disabled" ]
+            "type" : [ "string", "null" ],
+            "enum" : [ "active", "pending", "disabled" ]
           }
         }, {
           "description" : "What to sort by: when the users first or last signed in, or the display name (the email without one). Users with the same value are sorted by when they first signed in, in the same order.",
@@ -95,6 +95,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "first-sign-in",
             "enum" : [ "first-sign-in", "name", "last-sign-in" ]
           }
         }, {
@@ -104,6 +105,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "asc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -429,7 +431,7 @@
           "name" : "entityType",
           "required" : false,
           "schema" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "enum" : [ "event", "family", "person", "place", "role", "tree", "user" ]
           }
         }, {
@@ -473,6 +475,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "desc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -562,12 +565,13 @@
             "type" : [ "string", "null" ]
           }
         }, {
-          "description" : "Only events of this type: baptism, birth, burial, cremation, custom, death, divorce, education, emigration, engagement, immigration, marriage, military, occupation or residence.",
+          "description" : "Only events of this type.",
           "in" : "query",
           "name" : "type",
           "required" : false,
           "schema" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ]
           }
         }, {
           "description" : "`date`: the date, the start of a range; undated events last. `created`: when the event was added.",
@@ -576,7 +580,8 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "created", "date" ]
+            "default" : "date",
+            "enum" : [ "date", "created" ]
           }
         }, {
           "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
@@ -585,6 +590,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "asc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -611,7 +617,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseEvent"
+                  "$ref" : "#/components/schemas/PageWithRelatedEvent"
                 }
               }
             },
@@ -662,7 +668,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Event"
+                  "$ref" : "#/components/schemas/WithRelatedEvent"
                 }
               }
             },
@@ -808,7 +814,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Event"
+                  "$ref" : "#/components/schemas/WithRelatedEvent"
                 }
               }
             },
@@ -894,7 +900,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Event"
+                  "$ref" : "#/components/schemas/WithRelatedEvent"
                 }
               }
             },
@@ -1011,6 +1017,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "desc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -1125,7 +1132,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Event"
+                  "$ref" : "#/components/schemas/WithRelatedEvent"
                 }
               }
             },
@@ -1174,11 +1181,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field."
+            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -1227,6 +1234,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "asc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -1253,7 +1261,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseFamily"
+                  "$ref" : "#/components/schemas/PageWithRelatedFamily"
                 }
               }
             },
@@ -1304,7 +1312,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Family"
+                  "$ref" : "#/components/schemas/WithRelatedFamily"
                 }
               }
             },
@@ -1421,11 +1429,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Other records refer to the family and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes."
+            "description" : "Other records refer to the family and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -1469,7 +1477,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Family"
+                  "$ref" : "#/components/schemas/WithRelatedFamily"
                 }
               }
             },
@@ -1555,7 +1563,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Family"
+                  "$ref" : "#/components/schemas/WithRelatedFamily"
                 }
               }
             },
@@ -1672,6 +1680,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "desc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -1786,7 +1795,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Family"
+                  "$ref" : "#/components/schemas/WithRelatedFamily"
                 }
               }
             },
@@ -1835,11 +1844,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field."
+            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -1944,6 +1953,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "given",
             "enum" : [ "given", "surname" ]
           }
         }, {
@@ -1953,6 +1963,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "asc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -1979,7 +1990,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponsePerson"
+                  "$ref" : "#/components/schemas/PageWithRelatedPerson"
                 }
               }
             },
@@ -2029,7 +2040,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Person"
+                  "$ref" : "#/components/schemas/WithRelatedPerson"
                 }
               }
             },
@@ -2146,11 +2157,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Other records refer to the person and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes."
+            "description" : "Other records refer to the person and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -2194,7 +2205,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Person"
+                  "$ref" : "#/components/schemas/WithRelatedPerson"
                 }
               }
             },
@@ -2280,7 +2291,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Person"
+                  "$ref" : "#/components/schemas/WithRelatedPerson"
                 }
               }
             },
@@ -2397,6 +2408,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "desc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -2511,7 +2523,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Person"
+                  "$ref" : "#/components/schemas/WithRelatedPerson"
                 }
               }
             },
@@ -2560,11 +2572,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field."
+            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -2613,6 +2625,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "asc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -2639,7 +2652,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponsePlace"
+                  "$ref" : "#/components/schemas/PageWithRelatedPlace"
                 }
               }
             },
@@ -2690,7 +2703,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Place"
+                  "$ref" : "#/components/schemas/WithRelatedPlace"
                 }
               }
             },
@@ -2807,11 +2820,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Other records refer to the place and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes."
+            "description" : "Other records refer to the place and the deletion isn't confirmed. The problem type is `urn:dulo:problem:has-links`. Its `links` member lists the references a confirmed deletion removes; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -2855,7 +2868,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Place"
+                  "$ref" : "#/components/schemas/WithRelatedPlace"
                 }
               }
             },
@@ -2941,7 +2954,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Place"
+                  "$ref" : "#/components/schemas/WithRelatedPlace"
                 }
               }
             },
@@ -3058,6 +3071,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
+            "default" : "desc",
             "enum" : [ "asc", "desc" ]
           }
         }, {
@@ -3172,7 +3186,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Place"
+                  "$ref" : "#/components/schemas/WithRelatedPlace"
                 }
               }
             },
@@ -3221,11 +3235,11 @@
             "content" : {
               "application/problem+json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
+                  "$ref" : "#/components/schemas/LinksProblem"
                 }
               }
             },
-            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field."
+            "description" : "Some links can't come back and the restore isn't confirmed. The problem type is `urn:dulo:problem:restore-conflict`. Its `links` member lists them: the other record and the field; `related` summarizes the records they name."
           },
           "412" : {
             "content" : {
@@ -3848,7 +3862,7 @@
           },
           "type" : {
             "type" : "string",
-            "description" : "baptism, birth, burial, cremation, custom, death, divorce, education, emigration, engagement, immigration, marriage, military, occupation or residence."
+            "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ]
           },
           "version" : {
             "type" : "integer",
@@ -3892,11 +3906,41 @@
           },
           "type" : {
             "type" : "string",
-            "description" : "baptism, birth, burial, cremation, custom, death, divorce, education, emigration, engagement, immigration, marriage, military, occupation or residence.",
+            "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ],
             "example" : "birth"
           }
         },
         "required" : [ "participants", "type" ]
+      },
+      "EventSummary" : {
+        "type" : "object",
+        "description" : "An event, without its place, family and description. Its participants are among the related people.",
+        "properties" : {
+          "customType" : {
+            "type" : [ "string", "null" ]
+          },
+          "date" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GenealogicalDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Participant"
+            }
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ]
+          }
+        },
+        "required" : [ "id", "participants", "type" ]
       },
       "Family" : {
         "type" : "object",
@@ -3952,6 +3996,27 @@
           }
         },
         "required" : [ "children", "partners", "relationshipType" ]
+      },
+      "FamilySummary" : {
+        "type" : "object",
+        "description" : "A family, without the children. Its partners are among the related people.",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "partners" : {
+            "type" : "array",
+            "description" : "The partners' person ids.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "relationshipType" : {
+            "type" : "string",
+            "enum" : [ "civil-union", "married", "partners", "unknown" ]
+          }
+        },
+        "required" : [ "id", "partners", "relationshipType" ]
       },
       "FeatureAccess" : {
         "type" : "object",
@@ -4074,6 +4139,42 @@
         },
         "required" : [ "entityId", "entityType", "field" ]
       },
+      "LinksProblem" : {
+        "type" : "object",
+        "description" : "A problem about links between records: `urn:dulo:problem:has-links` or `urn:dulo:problem:restore-conflict`.",
+        "properties" : {
+          "detail" : {
+            "type" : [ "string", "null" ]
+          },
+          "instance" : {
+            "type" : [ "string", "null" ],
+            "format" : "uri"
+          },
+          "links" : {
+            "type" : "array",
+            "description" : "The links: the other record and the field.",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            }
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records the links name."
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "links", "related", "status", "title", "type" ]
+      },
       "MeResponse" : {
         "type" : "object",
         "properties" : {
@@ -4154,7 +4255,7 @@
         },
         "required" : [ "items" ]
       },
-      "PageResponseEvent" : {
+      "PageWithRelatedEvent" : {
         "type" : "object",
         "properties" : {
           "items" : {
@@ -4166,11 +4267,15 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records the items link to, for all of them."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "related" ]
       },
-      "PageResponseFamily" : {
+      "PageWithRelatedFamily" : {
         "type" : "object",
         "properties" : {
           "items" : {
@@ -4182,11 +4287,15 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records the items link to, for all of them."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "related" ]
       },
-      "PageResponsePerson" : {
+      "PageWithRelatedPerson" : {
         "type" : "object",
         "properties" : {
           "items" : {
@@ -4198,11 +4307,15 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records the items link to, for all of them."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "related" ]
       },
-      "PageResponsePlace" : {
+      "PageWithRelatedPlace" : {
         "type" : "object",
         "properties" : {
           "items" : {
@@ -4214,9 +4327,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records the items link to, for all of them."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "related" ]
       },
       "PartialDate" : {
         "type" : "object",
@@ -4332,6 +4449,43 @@
         },
         "required" : [ "names", "sex" ]
       },
+      "PersonSummary" : {
+        "type" : "object",
+        "description" : "A person, without the notes.",
+        "properties" : {
+          "birth" : {
+            "description" : "The date of the earliest dated birth event in which the person is a principal participant. Null without one, and without view access to events.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GenealogicalDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "death" : {
+            "description" : "The date of the person's death, found like the birth.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GenealogicalDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "names" : {
+            "type" : "array",
+            "description" : "The person's names, the primary one first.",
+            "items" : {
+              "$ref" : "#/components/schemas/PersonName"
+            }
+          },
+          "sex" : {
+            "type" : "string",
+            "enum" : [ "female", "male", "other", "unknown" ]
+          }
+        },
+        "required" : [ "id", "names", "sex" ]
+      },
       "Place" : {
         "type" : "object",
         "properties" : {
@@ -4389,6 +4543,27 @@
         },
         "required" : [ "name", "type" ]
       },
+      "PlaceSummary" : {
+        "type" : "object",
+        "description" : "A place, without the coordinates. The places it lies in are among the related places, up to the outermost one.",
+        "properties" : {
+          "enclosedBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The id of the larger place it lies in."
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+          }
+        },
+        "required" : [ "id", "name", "type" ]
+      },
       "ProblemDetail" : {
         "type" : "object",
         "properties" : {
@@ -4398,10 +4573,6 @@
           "instance" : {
             "type" : [ "string", "null" ],
             "format" : "uri"
-          },
-          "properties" : {
-            "type" : [ "object", "null" ],
-            "additionalProperties" : { }
           },
           "status" : {
             "type" : "integer",
@@ -4415,6 +4586,38 @@
             "format" : "uri"
           }
         }
+      },
+      "Related" : {
+        "type" : "object",
+        "description" : "Short summaries of the records the response links to, by type and id: people, with the partners of the families and the participants of the events, and places, with every place they lie in. A type the caller can't view, or whose feature is off, is left out, and so is a record that no longer exists: show its links as hidden records.",
+        "properties" : {
+          "events" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/EventSummary"
+            },
+            "description" : "Only problems link to events, so records leave this empty."
+          },
+          "families" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/FamilySummary"
+            }
+          },
+          "people" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/PersonSummary"
+            }
+          },
+          "places" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/PlaceSummary"
+            }
+          }
+        },
+        "required" : [ "events", "families", "people", "places" ]
       },
       "RestoreRequest" : {
         "type" : "object",
@@ -4658,6 +4861,158 @@
           }
         },
         "required" : [ "counts", "items" ]
+      },
+      "WithRelatedEvent" : {
+        "type" : "object",
+        "properties" : {
+          "customType" : {
+            "type" : [ "string", "null" ]
+          },
+          "date" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GenealogicalDate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "family" : {
+            "type" : [ "string", "null" ],
+            "description" : "The id of the family it belongs to."
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Participant"
+            }
+          },
+          "place" : {
+            "type" : [ "string", "null" ],
+            "description" : "The id of the place where it happened."
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records this one links to."
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "baptism", "birth", "burial", "cremation", "custom", "death", "divorce", "education", "emigration", "engagement", "immigration", "marriage", "military", "occupation", "residence" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Also the ETag; send it in If-Match to change the event."
+          }
+        },
+        "required" : [ "id", "participants", "related", "type", "version" ]
+      },
+      "WithRelatedFamily" : {
+        "type" : "object",
+        "properties" : {
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Child"
+            }
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "partners" : {
+            "type" : "array",
+            "description" : "The partners' person ids.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records this one links to."
+          },
+          "relationshipType" : {
+            "type" : "string",
+            "enum" : [ "civil-union", "married", "partners", "unknown" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Also the ETag; send it in If-Match to change the family."
+          }
+        },
+        "required" : [ "children", "id", "partners", "related", "relationshipType", "version" ]
+      },
+      "WithRelatedPerson" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "names" : {
+            "type" : "array",
+            "description" : "The person's names, the primary one first.",
+            "items" : {
+              "$ref" : "#/components/schemas/PersonName"
+            }
+          },
+          "notes" : {
+            "type" : [ "string", "null" ]
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records this one links to."
+          },
+          "sex" : {
+            "type" : "string",
+            "enum" : [ "female", "male", "other", "unknown" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Also the ETag; send it in If-Match to change the person."
+          }
+        },
+        "required" : [ "id", "names", "related", "sex", "version" ]
+      },
+      "WithRelatedPlace" : {
+        "type" : "object",
+        "properties" : {
+          "coordinates" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Coordinates"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "enclosedBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The id of the larger place it lies in."
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "related" : {
+            "$ref" : "#/components/schemas/Related",
+            "description" : "Summaries of the records this one links to."
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Also the ETag; send it in If-Match to change the place."
+          }
+        },
+        "required" : [ "id", "name", "related", "type", "version" ]
       }
     },
     "securitySchemes" : {

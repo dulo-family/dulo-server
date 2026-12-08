@@ -1,6 +1,7 @@
 package com.dulo.core.place.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
@@ -11,6 +12,9 @@ import com.dulo.core.event.port.out.EventRepository;
 import com.dulo.core.event.service.EventFields;
 import com.dulo.core.place.port.in.ManagePlacesUseCase;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.related.port.in.RecordIds;
+import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
@@ -52,6 +56,7 @@ public class PlaceService implements ManagePlacesUseCase {
     private final EventRepository eventRecords;
     private final ChangeEventRepository events;
     private final AccessPolicy accessPolicy;
+    private final RelatedRecordsReader related;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -60,12 +65,14 @@ public class PlaceService implements ManagePlacesUseCase {
             final EventRepository eventRecords,
             final ChangeEventRepository events,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.places = places;
         this.eventRecords = eventRecords;
         this.events = events;
         this.accessPolicy = accessPolicy;
+        this.related = related;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -82,27 +89,30 @@ public class PlaceService implements ManagePlacesUseCase {
     }
 
     @Override
-    public CursorPage<Place> places(
+    public Related<CursorPage<Place>> places(
             final UserId caller, final @Nullable String search, final PageRequest<PlaceSort> page) {
         final List<String> terms = SearchText.terms(search);
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.VIEW);
-            return page.page(this.places.find(terms, page), PlaceService::position);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.VIEW);
+            return this.related.withPage(
+                    grant,
+                    page.page(this.places.find(terms, page), PlaceService::position),
+                    RecordIds::linkedFrom);
         });
     }
 
     @Override
-    public Place place(final UserId caller, final PlaceId id) {
+    public Related<Place> place(final UserId caller, final PlaceId id) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.VIEW);
-            return this.find(id);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.VIEW);
+            return this.withRelated(grant, this.find(id));
         });
     }
 
     @Override
-    public Place createPlace(final UserId caller, final PlaceContent content) {
+    public Related<Place> createPlace(final UserId caller, final PlaceContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.CREATE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.CREATE);
             final Place place =
                     Place.create(
                             content.name(),
@@ -112,18 +122,18 @@ public class PlaceService implements ManagePlacesUseCase {
             this.checkEnclosure(place);
             final Place stored = this.places.save(place);
             this.recorder.changeSet(caller).created(PlaceFields.INSTANCE, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
     @Override
-    public Place replacePlace(
+    public Related<Place> replacePlace(
             final UserId caller,
             final PlaceId id,
             final long expectedVersion,
             final PlaceContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.EDIT);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.EDIT);
             final Place existing = this.find(id);
             checkVersion(existing, expectedVersion);
             final Place changed =
@@ -137,7 +147,7 @@ public class PlaceService implements ManagePlacesUseCase {
             this.checkEnclosure(changed);
             final Place stored = this.places.save(changed);
             this.recorder.changeSet(caller).changed(PlaceFields.INSTANCE, existing, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -148,7 +158,7 @@ public class PlaceService implements ManagePlacesUseCase {
             final long expectedVersion,
             final boolean confirmed) {
         this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.PLACES, Access.DELETE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.DELETE);
             final Place place = this.find(id);
             checkVersion(place, expectedVersion);
             final List<Place> enclosed = this.places.findEnclosedBy(id);
@@ -162,7 +172,8 @@ public class PlaceService implements ManagePlacesUseCase {
                 links.add(new Link(EntityType.EVENT, event.id().toString(), EventFields.PLACE));
             }
             if (!links.isEmpty() && !confirmed) {
-                throw new HasLinksException(PLACE, id, links);
+                throw new HasLinksException(
+                        PLACE, id, links, this.related.summarize(grant, RecordIds.namedIn(links)));
             }
             final ChangeSet changes = this.recorder.changeSet(caller);
             for (final Place child : enclosed) {
@@ -180,7 +191,7 @@ public class PlaceService implements ManagePlacesUseCase {
     }
 
     @Override
-    public Place restorePlace(
+    public Related<Place> restorePlace(
             final UserId caller,
             final PlaceId id,
             final ChangeEventId eventId,
@@ -192,8 +203,11 @@ public class PlaceService implements ManagePlacesUseCase {
                 throw new NotFoundException("Place", id);
             }
             final Optional<Place> current = this.places.find(id);
-            this.accessPolicy.require(
-                    caller, Feature.PLACES, current.isPresent() ? Access.EDIT : Access.CREATE);
+            final Grant grant =
+                    this.accessPolicy.grant(
+                            caller,
+                            Feature.PLACES,
+                            current.isPresent() ? Access.EDIT : Access.CREATE);
             Place target =
                     PlaceFields.INSTANCE.fromFields(
                             id.toString(), Replay.stateAfter(history, eventId));
@@ -214,14 +228,18 @@ public class PlaceService implements ManagePlacesUseCase {
             final List<Relink<?>> relinks =
                     deletion == null ? List.of() : this.relinks(target, deletion, conflicts);
             if (!conflicts.isEmpty() && !confirmed) {
-                throw new RestoreConflictException("place", id, conflicts);
+                throw new RestoreConflictException(
+                        "place",
+                        id,
+                        conflicts,
+                        this.related.summarize(grant, RecordIds.namedIn(conflicts)));
             }
             // The record is already as it was: nothing to change.
             if (current.isPresent()
                     && PlaceFields.INSTANCE
                             .fields(current.get())
                             .equals(PlaceFields.INSTANCE.fields(target))) {
-                return current.get();
+                return this.withRelated(grant, current.get());
             }
             final Place stored =
                     this.places.save(
@@ -235,7 +253,7 @@ public class PlaceService implements ManagePlacesUseCase {
             final ChangeSet changes = this.recorder.changeSet(caller);
             changes.restored(PlaceFields.INSTANCE, current.orElse(null), stored);
             relinks.forEach(relink -> relink.apply(changes));
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -336,5 +354,9 @@ public class PlaceService implements ManagePlacesUseCase {
 
     private Place find(final PlaceId id) {
         return this.places.find(id).orElseThrow(() -> new NotFoundException("Place", id));
+    }
+
+    private Related<Place> withRelated(final Grant grant, final Place place) {
+        return this.related.with(grant, place, RecordIds.linkedFrom(place));
     }
 }

@@ -1,24 +1,44 @@
 package com.dulo.adapter.rest.error;
 
 import com.dulo.adapter.rest.audit.ChangeEventResponse;
+import com.dulo.adapter.rest.related.RelatedResponse;
 import com.dulo.core.access.port.in.UserActiveException;
+import com.dulo.core.related.port.in.RelatedRecords;
 import com.dulo.core.setup.port.in.InvalidSetupTokenException;
 import com.dulo.core.setup.port.in.SetupCompletedException;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.RestoreConflictException;
 import com.dulo.core.shared.port.in.VersionRequiredException;
 import com.dulo.domain.access.AccessDeniedException;
+import com.dulo.domain.audit.Link;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.NotFoundException;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.util.List;
+
 /** Maps exceptions to RFC 9457 problem details. */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    /** A problem with the links, and the summaries of the records they name. */
+    private static ProblemDetail linksProblem(
+            final ProblemType type,
+            final @Nullable String detail,
+            final List<Link> links,
+            final RelatedRecords related) {
+        final ProblemDetail problem = type.problem(detail);
+        problem.setProperty(
+                LinksProblem.LINKS,
+                links.stream().map(ChangeEventResponse.LinkResponse::from).toList());
+        problem.setProperty(LinksProblem.RELATED, RelatedResponse.from(related));
+        return problem;
+    }
 
     @ExceptionHandler
     ProblemDetail treeNotInitialized(final TreeNotInitializedException e) {
@@ -82,10 +102,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Lists the links, so the client can warn about what a confirmed restore leaves out. */
     @ExceptionHandler
     ProblemDetail restoreConflict(final RestoreConflictException e) {
-        final ProblemDetail problem = ProblemType.RESTORE_CONFLICT.problem(e.getMessage());
-        problem.setProperty(
-                "links", e.links().stream().map(ChangeEventResponse.LinkResponse::from).toList());
-        return problem;
+        return linksProblem(ProblemType.RESTORE_CONFLICT, e.getMessage(), e.links(), e.related());
     }
 
     @ExceptionHandler
@@ -96,9 +113,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Lists the references, so the client can warn about what a confirmed deletion removes. */
     @ExceptionHandler
     ProblemDetail hasLinks(final HasLinksException e) {
-        final ProblemDetail problem = ProblemType.HAS_LINKS.problem(e.getMessage());
-        problem.setProperty(
-                "links", e.links().stream().map(ChangeEventResponse.LinkResponse::from).toList());
-        return problem;
+        return linksProblem(ProblemType.HAS_LINKS, e.getMessage(), e.links(), e.related());
     }
 }

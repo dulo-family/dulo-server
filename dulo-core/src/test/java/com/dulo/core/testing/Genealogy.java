@@ -5,6 +5,7 @@ import com.dulo.core.event.service.EventService;
 import com.dulo.core.family.service.FamilyService;
 import com.dulo.core.person.service.PersonService;
 import com.dulo.core.place.service.PlaceService;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
@@ -38,10 +39,18 @@ public final class Genealogy {
     private final InMemoryChangeEvents changes = new InMemoryChangeEvents();
     private final AccessPolicy accessPolicy =
             new AccessPolicy(this.users, this.trees, FeatureOverrides::none);
+    private final RelatedRecordsReader related =
+            new RelatedRecordsReader(
+                    new InMemoryRelatedRecords(
+                            this.people, this.families, this.places, this.events));
 
     /** An active user with the role, stored. */
     public UserId user(final Role role) {
         return this.users.save(Users.user(UserStatus.ACTIVE, role)).id();
+    }
+
+    public InMemoryUsers users() {
+        return this.users;
     }
 
     public InMemoryTrees trees() {
@@ -68,6 +77,16 @@ public final class Genealogy {
         return this.changes;
     }
 
+    /** The related records reader, over the records in memory. */
+    public RelatedRecordsReader relatedRecords() {
+        return this.related;
+    }
+
+    /** The access policy, over the users and the tree in memory. */
+    public AccessPolicy accessPolicy() {
+        return this.accessPolicy;
+    }
+
     public PersonService personService() {
         return new PersonService(
                 this.people,
@@ -75,6 +94,7 @@ public final class Genealogy {
                 this.events,
                 this.changes,
                 this.accessPolicy,
+                this.related,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -85,6 +105,7 @@ public final class Genealogy {
                 this.events,
                 this.changes,
                 this.accessPolicy,
+                this.related,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -96,6 +117,7 @@ public final class Genealogy {
                 this.events,
                 this.changes,
                 this.accessPolicy,
+                this.related,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }
@@ -108,6 +130,7 @@ public final class Genealogy {
                 this.families,
                 this.changes,
                 this.accessPolicy,
+                this.related,
                 this.changes.recorder(),
                 new DirectUnitOfWork());
     }

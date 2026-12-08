@@ -1,9 +1,12 @@
 package com.dulo.adapter.rest.setup;
 
 import com.dulo.adapter.rest.access.RoleResponse;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.tree.TreeResponse;
 import com.dulo.core.setup.port.in.SetupDefaults;
 import com.dulo.domain.access.Role;
+import com.dulo.domain.identity.IdentityProviderType;
+import com.dulo.domain.identity.RegistrationMode;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -30,8 +33,8 @@ record SetupDefaultsResponse(
         @Schema(
                         description =
                                 "Whether new users are active right away (`auto`) or wait for"
-                                        + " approval (`approval`).",
-                        allowableValues = {"auto", "approval"})
+                                        + " approval (`approval`).")
+                @KeysOf(RegistrationMode.class)
                 String registrationMode) {
 
     static SetupDefaultsResponse from(final SetupDefaults defaults) {
@@ -47,7 +50,7 @@ record SetupDefaultsResponse(
     record SetupIdentityProviderResponse(
             String id,
             String displayName,
-            @Schema(allowableValues = {"oidc", "google", "microsoft"}) String type,
+            @KeysOf(IdentityProviderType.class) String type,
             @Schema(description = "Claim value to the role key it grants.")
                     Map<String, String> roleMappings,
             @Schema(description = "The role of users whose claims match no mapping.")

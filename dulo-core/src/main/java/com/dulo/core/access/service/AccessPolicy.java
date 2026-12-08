@@ -10,13 +10,18 @@ import com.dulo.domain.access.Permissions;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.feature.FeatureOverrides;
+import com.dulo.domain.tree.TreeSettings;
 import com.dulo.domain.user.Actor;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserStatus;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -39,6 +44,21 @@ public class AccessPolicy {
         this.featureOverrides = featureOverrides;
     }
 
+    private static boolean isEnabled(
+            final @Nullable TreeSettings tree,
+            final FeatureOverrides overrides,
+            final Feature feature) {
+        return Optional.ofNullable(tree)
+                .map(settings -> settings.isEnabled(feature, overrides))
+                // Before the initial setup only forced and always-on features are enabled.
+                .orElseGet(() ->
+                        !feature.toggleable() || overrides.forcedState(feature).orElse(false));
+    }
+
+    private static Permissions rolePermissions(final User user) {
+        return Role.permissionsOf(user.roles());
+    }
+
     /**
      * Checks that the user is active, the feature is enabled, and the user is root or one of their
      * roles grants the access.
@@ -47,8 +67,20 @@ public class AccessPolicy {
      * @throws AccessDeniedException if any check fails
      */
     public Actor require(final UserId userId, final Feature feature, final Access access) {
+        return this.grant(userId, feature, access).actor();
+    }
+
+    /**
+     * Checks like {@link #require}, and also finds every feature the user may view, for the
+     * summaries of related records. Reads the tree once.
+     *
+     * @throws AccessDeniedException if any check fails
+     */
+    public Grant grant(final UserId userId, final Feature feature, final Access access) {
         final Actor actor = this.requireActive(userId);
-        if (!this.isEnabled(feature)) {
+        final TreeSettings tree = this.trees.find().orElse(null);
+        final FeatureOverrides overrides = this.featureOverrides.overrides();
+        if (!isEnabled(tree, overrides, feature)) {
             throw new AccessDeniedException(
                     Reason.FEATURE_DISABLED,
                     "The feature '%s' is disabled".formatted(feature.key()));
@@ -59,7 +91,14 @@ public class AccessPolicy {
                     "Your roles do not allow %s access to '%s'"
                             .formatted(access.key(), feature.key()));
         }
-        return actor;
+        final Set<Feature> viewable = EnumSet.noneOf(Feature.class);
+        for (final Feature each : Feature.values()) {
+            if (isEnabled(tree, overrides, each)
+                    && (actor.root() || actor.permissions().allows(each, Access.VIEW))) {
+                viewable.add(each);
+            }
+        }
+        return new Grant(actor, viewable);
     }
 
     /**
@@ -90,7 +129,7 @@ public class AccessPolicy {
         if (user.root()) {
             return new Actor(user.id(), true, Permissions.all());
         }
-        return new Actor(user.id(), false, this.rolePermissions(user));
+        return new Actor(user.id(), false, rolePermissions(user));
     }
 
     /**
@@ -101,7 +140,7 @@ public class AccessPolicy {
         if (user.status() != UserStatus.ACTIVE) {
             return Permissions.none();
         }
-        final Permissions granted = user.root() ? Permissions.all() : this.rolePermissions(user);
+        final Permissions granted = user.root() ? Permissions.all() : rolePermissions(user);
         final Map<Feature, Set<Access>> enabled = new EnumMap<>(Feature.class);
         granted.grants()
                 .forEach((feature, access) -> {
@@ -112,17 +151,8 @@ public class AccessPolicy {
         return new Permissions(enabled);
     }
 
-    private Permissions rolePermissions(final User user) {
-        return Role.permissionsOf(user.roles());
-    }
-
     private boolean isEnabled(final Feature feature) {
-        final FeatureOverrides overrides = this.featureOverrides.overrides();
-        return this.trees
-                .find()
-                .map(tree -> tree.isEnabled(feature, overrides))
-                // Before the initial setup only forced and always-on features are enabled.
-                .orElseGet(() ->
-                        !feature.toggleable() || overrides.forcedState(feature).orElse(false));
+        return isEnabled(
+                this.trees.find().orElse(null), this.featureOverrides.overrides(), feature);
     }
 }

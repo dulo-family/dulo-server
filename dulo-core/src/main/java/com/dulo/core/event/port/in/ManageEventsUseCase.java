@@ -1,6 +1,7 @@
 package com.dulo.core.event.port.in;
 
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
@@ -23,7 +24,8 @@ import java.util.List;
 
 /**
  * Lists, reads and changes events. Needs the {@code events} feature, with the access each method
- * names.
+ * names. Records and pages come with summaries of the records they link to, of the types the caller
+ * may view, read in the same unit of work.
  */
 public interface ManageEventsUseCase {
 
@@ -33,21 +35,22 @@ public interface ManageEventsUseCase {
      *
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view events
      */
-    CursorPage<Event> events(UserId caller, EventFilter filter, PageRequest<EventSort> page);
+    Related<CursorPage<Event>> events(
+            UserId caller, EventFilter filter, PageRequest<EventSort> page);
 
     /**
      * Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the event doesn't exist
      */
-    Event event(UserId caller, EventId id);
+    Related<Event> event(UserId caller, EventId id);
 
     /**
      * Needs create access.
      *
      * @throws IllegalArgumentException if a participant, the place or the family doesn't exist
      */
-    Event createEvent(UserId caller, EventContent content);
+    Related<Event> createEvent(UserId caller, EventContent content);
 
     /**
      * Replaces everything about the event. Needs edit access.
@@ -57,7 +60,8 @@ public interface ManageEventsUseCase {
      * @throws com.dulo.domain.shared.ConcurrentModificationException if the version is stale
      * @throws IllegalArgumentException if a participant, the place or the family doesn't exist
      */
-    Event replaceEvent(UserId caller, EventId id, long expectedVersion, EventContent content);
+    Related<Event> replaceEvent(
+            UserId caller, EventId id, long expectedVersion, EventContent content);
 
     /**
      * Deletes the event. Nothing refers to events, so it needs no confirmation. Needs delete
@@ -84,7 +88,7 @@ public interface ManageEventsUseCase {
      * @throws com.dulo.core.shared.port.in.RestoreConflictException if some links can't come back
      *     and the restore is not confirmed
      */
-    Event restoreEvent(
+    Related<Event> restoreEvent(
             UserId caller,
             EventId id,
             ChangeEventId eventId,

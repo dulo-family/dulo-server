@@ -1,6 +1,7 @@
 package com.dulo.core.person.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
@@ -13,6 +14,8 @@ import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.family.service.FamilyFields;
 import com.dulo.core.person.port.in.ManagePeopleUseCase;
 import com.dulo.core.person.port.out.PersonRepository;
+import com.dulo.core.related.port.in.RecordIds;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
@@ -58,6 +61,7 @@ public class PersonService implements ManagePeopleUseCase {
     private final EventRepository eventRecords;
     private final ChangeEventRepository events;
     private final AccessPolicy accessPolicy;
+    private final RelatedRecordsReader related;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -67,6 +71,7 @@ public class PersonService implements ManagePeopleUseCase {
             final EventRepository eventRecords,
             final ChangeEventRepository events,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.people = people;
@@ -74,6 +79,7 @@ public class PersonService implements ManagePeopleUseCase {
         this.eventRecords = eventRecords;
         this.events = events;
         this.accessPolicy = accessPolicy;
+        this.related = related;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -153,7 +159,7 @@ public class PersonService implements ManagePeopleUseCase {
             final long expectedVersion,
             final boolean confirmed) {
         this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.PEOPLE, Access.DELETE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.PEOPLE, Access.DELETE);
             final Person person = this.find(id);
             checkVersion(person, expectedVersion);
             final List<Family> families = this.families.findWithMember(id);
@@ -174,7 +180,11 @@ public class PersonService implements ManagePeopleUseCase {
                                 EntityType.EVENT, event.id().toString(), EventFields.PARTICIPANTS));
             }
             if (!links.isEmpty() && !confirmed) {
-                throw new HasLinksException("person", id, links);
+                throw new HasLinksException(
+                        "person",
+                        id,
+                        links,
+                        this.related.summarize(grant, RecordIds.namedIn(links)));
             }
             final ChangeSet changes = this.recorder.changeSet(caller);
             for (final Family family : families) {
@@ -204,8 +214,11 @@ public class PersonService implements ManagePeopleUseCase {
                 throw new NotFoundException("Person", id);
             }
             final Optional<Person> current = this.people.find(id);
-            this.accessPolicy.require(
-                    caller, Feature.PEOPLE, current.isPresent() ? Access.EDIT : Access.CREATE);
+            final Grant grant =
+                    this.accessPolicy.grant(
+                            caller,
+                            Feature.PEOPLE,
+                            current.isPresent() ? Access.EDIT : Access.CREATE);
             final Person target =
                     PersonFields.INSTANCE.fromFields(
                             id.toString(), Replay.stateAfter(history, eventId));
@@ -220,7 +233,11 @@ public class PersonService implements ManagePeopleUseCase {
             final List<Relink<?>> relinks =
                     deletion == null ? List.of() : this.relinks(id, deletion, conflicts);
             if (!conflicts.isEmpty() && !confirmed) {
-                throw new RestoreConflictException("person", id, conflicts);
+                throw new RestoreConflictException(
+                        "person",
+                        id,
+                        conflicts,
+                        this.related.summarize(grant, RecordIds.namedIn(conflicts)));
             }
             // The record is already as it was: nothing to change.
             if (current.isPresent()

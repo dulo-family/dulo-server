@@ -116,9 +116,12 @@ The family tree has four kinds of records, each behind its feature:
   (`?sort=created` for the order they were added in).
 
 A change replaces the whole record (`PUT` with the version from the `ETag` in `If-Match`).
-Deleting a record that others still refer to, such as a person who is a partner in a family,
-fails with a `has-links` problem listing those references; repeat it with `?confirmed=true` to
-remove them too. Lists are read in pages (`?limit=&after=`), and `?order=desc` turns their order
+Records refer to each other by id, and every response adds `related`: short summaries of the
+records it refers to, such as a family's partners with their birth and death dates, or an event's
+place with every place around it, so a client can name them without reading each one. Deleting a
+record that others still refer to, such as a person who is a partner in a family, fails with a
+`has-links` problem listing those references and summarizing them; repeat it with
+`?confirmed=true` to remove them too. Lists are read in pages (`?limit=&after=`), and `?order=desc` turns their order
 around. Every record has its history at `/{id}/history`, and `POST /{id}/restore` with
 `{"eventId": …}` brings it back to its state after one of those changes, also after a deletion,
 with the links the deletion removed.

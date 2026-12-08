@@ -1,6 +1,10 @@
 package com.dulo.adapter.rest.event;
 
+import com.dulo.adapter.rest.genealogy.DateBody;
+import com.dulo.adapter.rest.genealogy.ParticipantBody;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.domain.event.Event;
+import com.dulo.domain.event.EventType;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.place.PlaceId;
 
@@ -13,7 +17,7 @@ import java.util.List;
 @Schema(name = "Event")
 record EventResponse(
         String id,
-        @Schema(description = EventTypes.DESCRIPTION) String type,
+        @KeysOf(EventType.class) String type,
         @Nullable String customType,
         @Nullable DateBody date,
         @Schema(description = "The id of the place where it happened.") @Nullable String place,

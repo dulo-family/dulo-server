@@ -4,16 +4,22 @@ import com.dulo.adapter.rest.audit.ChangeEventResponse;
 import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.error.LinksProblem;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
+import com.dulo.adapter.rest.related.PageWithRelated;
+import com.dulo.adapter.rest.related.WithRelated;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.family.FamilySort;
 import com.dulo.domain.person.PersonId;
+import com.dulo.domain.shared.SortOrder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -82,10 +88,11 @@ class FamiliesController {
         this.families = families;
     }
 
-    private static ResponseEntity<FamilyResponse> withETag(final Family family) {
+    private static ResponseEntity<WithRelated<FamilyResponse>> withETag(
+            final Related<Family> family) {
         return ResponseEntity.ok()
-                .eTag(Versions.etag(family.version()))
-                .body(FamilyResponse.from(family));
+                .eTag(Versions.etag(family.value().version()))
+                .body(WithRelated.from(family, FamilyResponse::from));
     }
 
     @Operation(
@@ -95,23 +102,21 @@ class FamiliesController {
                             + " `order=desc`. In pages.")
     @ApiResponse(responseCode = "200", description = "One page of families")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<FamilyResponse> families(
+    PageWithRelated<FamilyResponse> families(
             final Principal principal,
             @Parameter(description = "Only families with this person as a partner or child.")
-                    @RequestParam(required = false)
+                    @RequestParam
                     final @Nullable String member,
-            @Parameter(
-                            description = ListParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = ListParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
                     final int limit) {
-        return PageResponse.from(
+        return PageWithRelated.from(
                 this.families.families(
                         Callers.id(principal),
                         member == null ? null : PersonId.parse(member),
@@ -136,7 +141,7 @@ class FamiliesController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<FamilyResponse> family(
+    ResponseEntity<WithRelated<FamilyResponse>> family(
             final Principal principal, @PathVariable final String id) {
         return withETag(this.families.family(Callers.id(principal), FamilyId.parse(id)));
     }
@@ -158,13 +163,13 @@ class FamiliesController {
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<FamilyResponse> createFamily(
+    ResponseEntity<WithRelated<FamilyResponse>> createFamily(
             final Principal principal, @RequestBody final FamilyRequest request) {
-        final Family family =
+        final Related<Family> family =
                 this.families.createFamily(Callers.id(principal), request.toContent());
-        return ResponseEntity.created(URI.create(BASE + "/" + family.id()))
-                .eTag(Versions.etag(family.version()))
-                .body(FamilyResponse.from(family));
+        return ResponseEntity.created(URI.create(BASE + "/" + family.value().id()))
+                .eTag(Versions.etag(family.value().version()))
+                .body(WithRelated.from(family, FamilyResponse::from));
     }
 
     @Operation(
@@ -208,7 +213,7 @@ class FamiliesController {
             path = "/{id}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<FamilyResponse> replaceFamily(
+    ResponseEntity<WithRelated<FamilyResponse>> replaceFamily(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -216,7 +221,7 @@ class FamiliesController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final FamilyRequest request) {
         return withETag(
@@ -246,11 +251,11 @@ class FamiliesController {
             description =
                     "Other records refer to the family and the deletion isn't confirmed. The"
                             + " problem type is `urn:dulo:problem:has-links`. Its `links` member"
-                            + " lists the references a confirmed deletion removes.",
+                            + " lists the references a confirmed deletion removes; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -278,7 +283,7 @@ class FamiliesController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Delete it even if other records refer to it.")
                     @RequestParam(defaultValue = "false")
@@ -324,11 +329,11 @@ class FamiliesController {
             description =
                     "Some links can't come back and the restore isn't confirmed. The problem type"
                             + " is `urn:dulo:problem:restore-conflict`. Its `links` member lists"
-                            + " them: the other record and the field.",
+                            + " them: the other record and the field; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -351,7 +356,7 @@ class FamiliesController {
             path = "/{id}/restore",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<FamilyResponse> restoreFamily(
+    ResponseEntity<WithRelated<FamilyResponse>> restoreFamily(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -360,7 +365,7 @@ class FamiliesController {
                             description =
                                     "The version you saw, from the ETag. Required while the"
                                             + " family exists; leave it out for a deleted one.")
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Restore even if some links can't come back.")
                     @RequestParam(defaultValue = "false")
@@ -400,22 +405,17 @@ class FamiliesController {
     PageResponse<ChangeEventResponse> familyHistory(
             final Principal principal,
             @PathVariable final String id,
-            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
                     final @Nullable String actor,
-            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION) @RequestParam
                     final @Nullable Instant from,
-            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION) @RequestParam
                     final @Nullable Instant to,
-            @Parameter(
-                            description = HistoryParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = HistoryParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)

@@ -21,6 +21,8 @@ import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.person.service.PersonService;
 import com.dulo.core.place.port.out.PlaceRepository;
 import com.dulo.core.place.service.PlaceService;
+import com.dulo.core.related.port.out.RelatedRecordsRepository;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.server.port.in.ServerInfo;
 import com.dulo.core.server.service.ServerInfoService;
 import com.dulo.core.setup.port.out.ConfigurationReportPort;
@@ -88,10 +90,19 @@ public class CoreServicesConfiguration {
             final FamilyRepository families,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new EventService(
-                events, people, places, families, changes, accessPolicy, recorder, unitOfWork);
+                events,
+                people,
+                places,
+                families,
+                changes,
+                accessPolicy,
+                related,
+                recorder,
+                unitOfWork);
     }
 
     @Bean
@@ -101,10 +112,11 @@ public class CoreServicesConfiguration {
             final EventRepository events,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new FamilyService(
-                families, people, events, changes, accessPolicy, recorder, unitOfWork);
+                families, people, events, changes, accessPolicy, related, recorder, unitOfWork);
     }
 
     @Bean
@@ -119,10 +131,11 @@ public class CoreServicesConfiguration {
             final EventRepository events,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         return new PersonService(
-                people, families, events, changes, accessPolicy, recorder, unitOfWork);
+                people, families, events, changes, accessPolicy, related, recorder, unitOfWork);
     }
 
     @Bean
@@ -131,9 +144,16 @@ public class CoreServicesConfiguration {
             final EventRepository events,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
-        return new PlaceService(places, events, changes, accessPolicy, recorder, unitOfWork);
+        return new PlaceService(
+                places, events, changes, accessPolicy, related, recorder, unitOfWork);
+    }
+
+    @Bean
+    RelatedRecordsReader relatedRecordsReader(final RelatedRecordsRepository repository) {
+        return new RelatedRecordsReader(repository);
     }
 
     /** The version comes from the build information Maven writes into the JAR. */

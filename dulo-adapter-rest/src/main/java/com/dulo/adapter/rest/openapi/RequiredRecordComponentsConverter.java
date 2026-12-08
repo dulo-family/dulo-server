@@ -18,7 +18,8 @@ import java.util.Iterator;
  */
 final class RequiredRecordComponentsConverter implements ModelConverter {
 
-    private static @Nullable Schema<?> definition(
+    /** The model a schema refers to, or the schema itself if it refers to none. */
+    static @Nullable Schema<?> definition(
             final @Nullable Schema<?> schema, final ModelConverterContext context) {
         if (schema == null || schema.get$ref() == null) {
             return schema;
