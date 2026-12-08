@@ -154,10 +154,21 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   - use cases take a `PageRequest` (sort, order, position, limit) and answer with
     `PageRequest.page`; the persistence adapter reads it with `Keyset.page(...).list(...)`, and
     the controller builds it with `ListParameters`.
+- A family tree record that refers to other records answers with their summaries in `related`, so
+  clients don't read them one by one. The use case reads them in its own unit of work with
+  `RelatedRecordsReader`, from the `RecordIds` the records link to, and returns `Related<T>`; the
+  controller answers with `WithRelated` for one record and `PageWithRelated` for a page.
+  `HasLinksException` and `RestoreConflictException` carry the summaries of the records they name,
+  which the `has-links` and `restore-conflict` problems add. A new kind of link goes in
+  `RecordIds.linkedFrom` and in the SQL of `RelatedRecordsPersistenceAdapter`.
 - Add an integration test to `AbstractApiIT`, which runs on all four databases.
 
 ## Changing the database
 
+- A response is read in one unit of work, and the database assembles what it can: joins,
+  subqueries, recursive CTEs and window functions, as in `RelatedRecordsPersistenceAdapter`. Don't
+  read ids in one query to feed the next one in Java. The SQL has to run on SQLite, PostgreSQL,
+  MySQL and MariaDB.
 - Add a new changelog file in `dulo-adapter-persistence-jpa/src/main/resources/db/changelog/changes/`,
   numbered after the last one. Never change a changeset that was released: Liquibase refuses to
   start when a checksum differs.
@@ -208,4 +219,9 @@ shows it. A test fails when it is out of date. Regenerate it with:
 ```
 
 Describe each endpoint with the Swagger annotations (`@Tag`, `@Operation`, `@ApiResponse`).
-Response record components are required in the document unless they are `@Nullable`.
+Response record components are required in the document unless they are `@Nullable`. A string
+that holds the key of a domain enum gets `@KeysOf(TheEnum.class)`, on a record component or a
+parameter, and the document lists the keys; don't spell them out in `allowableValues`. An optional
+parameter is `@Nullable`, which Spring and springdoc read as not required, so it needs no
+`required = false`. Request bodies check their required members with
+`RequestBodies.requirePresent`: Jackson leaves a missing member null whatever the record declares.

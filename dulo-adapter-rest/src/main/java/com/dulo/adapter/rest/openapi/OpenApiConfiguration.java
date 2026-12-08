@@ -12,6 +12,7 @@ import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.servers.ServerVariable;
 import io.swagger.v3.oas.models.servers.ServerVariables;
 
+import org.springdoc.core.customizers.ParameterCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -77,6 +78,16 @@ class OpenApiConfiguration {
     }
 
     /**
+     * Describes problems as Spring writes them.
+     *
+     * @return the model converter
+     */
+    @Bean
+    ModelConverter problemDetails() {
+        return new ProblemDetailConverter();
+    }
+
+    /**
      * Marks record components as required unless they are {@code @Nullable}.
      *
      * @return the model converter
@@ -84,5 +95,31 @@ class OpenApiConfiguration {
     @Bean
     ModelConverter requiredRecordComponents() {
         return new RequiredRecordComponentsConverter();
+    }
+
+    /**
+     * Lists the allowed values of record components annotated with {@link KeysOf}.
+     *
+     * @return the model converter
+     */
+    @Bean
+    ModelConverter keysOfRecordComponents() {
+        return new KeysOfConverter();
+    }
+
+    /**
+     * Lists the allowed values of parameters annotated with {@link KeysOf}.
+     *
+     * @return the parameter customizer
+     */
+    @Bean
+    ParameterCustomizer keysOfParameters() {
+        return (parameter, methodParameter) -> {
+            final KeysOf keysOf = methodParameter.getParameterAnnotation(KeysOf.class);
+            if (parameter != null && keysOf != null && parameter.getSchema() != null) {
+                KeysOfConverter.allow(parameter.getSchema(), KeysOfConverter.keys(keysOf));
+            }
+            return parameter;
+        };
     }
 }

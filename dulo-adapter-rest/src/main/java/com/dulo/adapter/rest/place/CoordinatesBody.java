@@ -1,5 +1,6 @@
 package com.dulo.adapter.rest.place;
 
+import com.dulo.adapter.rest.request.RequestBodies;
 import com.dulo.domain.place.Coordinates;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,9 +19,8 @@ record CoordinatesBody(
      * @throws IllegalArgumentException for missing or out-of-range values
      */
     Coordinates toCoordinates() {
-        if (this.latitude == null || this.longitude == null) {
-            throw new IllegalArgumentException("Coordinates need a latitude and a longitude");
-        }
+        RequestBodies.requirePresent(
+                "Coordinates need a latitude and a longitude", this.latitude, this.longitude);
         return new Coordinates(this.latitude, this.longitude);
     }
 }

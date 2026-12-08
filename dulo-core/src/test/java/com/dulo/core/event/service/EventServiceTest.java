@@ -8,6 +8,7 @@ import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventFilter;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.Genealogy;
 import com.dulo.core.testing.Requests;
@@ -60,6 +61,7 @@ class EventServiceTest {
                     .createPlace(
                             this.editor,
                             new PlaceContent("St. Anna", PlaceType.BUILDING, null, null))
+                    .value()
                     .id();
 
     private EventContent birth(final @Nullable GenealogicalDate date) {
@@ -78,9 +80,15 @@ class EventServiceTest {
         final GenealogicalDate about1890 =
                 new GenealogicalDate(
                         DateModifier.ABOUT, new PartialDate(1890, 5, null), null, "abt May 1890");
-        final Event birth = this.service.createEvent(this.editor, this.birth(about1890));
+        final Event birth = this.service.createEvent(this.editor, this.birth(about1890)).value();
 
-        assertThat(this.service.event(this.editor, birth.id())).isEqualTo(birth);
+        final Related<Event> read = this.service.event(this.editor, birth.id());
+        assertThat(read.value()).isEqualTo(birth);
+        // Read with the event: its participant and its place.
+        assertThat(read.related().people().keySet())
+                .containsExactlyElementsOf(
+                        birth.participants().stream().map(Participant::person).toList());
+        assertThat(read.related().places()).containsOnlyKeys(birth.place());
         assertThat(
                         this.service
                                 .eventHistory(
@@ -109,11 +117,13 @@ class EventServiceTest {
                                                 "role",
                                                 "principal"))));
         final Event changed =
-                this.service.replaceEvent(
-                        this.editor,
-                        birth.id(),
-                        birth.version(),
-                        this.birth(GenealogicalDate.exact(new PartialDate(1890, 5, 17))));
+                this.service
+                        .replaceEvent(
+                                this.editor,
+                                birth.id(),
+                                birth.version(),
+                                this.birth(GenealogicalDate.exact(new PartialDate(1890, 5, 17))))
+                        .value();
         this.service.deleteEvent(this.editor, birth.id(), changed.version());
 
         assertThat(
@@ -132,27 +142,34 @@ class EventServiceTest {
 
     @Test
     void listsByDateWithFilters() {
-        final Event undated = this.service.createEvent(this.editor, this.birth(null));
+        final Event undated = this.service.createEvent(this.editor, this.birth(null)).value();
         final Event late =
-                this.service.createEvent(
-                        this.editor, this.birth(GenealogicalDate.exact(PartialDate.ofYear(1920))));
+                this.service
+                        .createEvent(
+                                this.editor,
+                                this.birth(GenealogicalDate.exact(PartialDate.ofYear(1920))))
+                        .value();
         final Event early =
-                this.service.createEvent(
-                        this.editor,
-                        new EventContent(
-                                EventType.CUSTOM,
-                                "Harvest",
-                                GenealogicalDate.exact(PartialDate.ofYear(1890)),
-                                null,
-                                null,
-                                null,
-                                List.of()));
+                this.service
+                        .createEvent(
+                                this.editor,
+                                new EventContent(
+                                        EventType.CUSTOM,
+                                        "Harvest",
+                                        GenealogicalDate.exact(PartialDate.ofYear(1890)),
+                                        null,
+                                        null,
+                                        null,
+                                        List.of()))
+                        .value();
 
         final CursorPage<Event> first =
-                this.service.events(
-                        this.editor,
-                        EventFilter.all(),
-                        PageRequest.of(EventSort.DATE, SortOrder.ASC, null, 2));
+                this.service
+                        .events(
+                                this.editor,
+                                EventFilter.all(),
+                                PageRequest.of(EventSort.DATE, SortOrder.ASC, null, 2))
+                        .value();
         assertThat(first.items()).containsExactly(early, late);
         assertThat(
                         this.service
@@ -161,6 +178,7 @@ class EventServiceTest {
                                         EventFilter.all(),
                                         PageRequest.of(
                                                 EventSort.DATE, SortOrder.ASC, first.next(), 2))
+                                .value()
                                 .items())
                 .containsExactly(undated);
         assertThat(
@@ -170,6 +188,7 @@ class EventServiceTest {
                                         new EventFilter(
                                                 this.anna, this.church, null, EventType.BIRTH),
                                         PageRequest.of(EventSort.DATE, SortOrder.ASC, null, 50))
+                                .value()
                                 .items())
                 .containsExactly(late, undated);
         assertThat(
@@ -178,29 +197,38 @@ class EventServiceTest {
                                         this.editor,
                                         new EventFilter(null, null, null, EventType.DEATH),
                                         PageRequest.of(EventSort.DATE, SortOrder.ASC, null, 50))
+                                .value()
                                 .items())
                 .isEmpty();
     }
 
     @Test
     void listsUndatedEventsLastInBothOrders() {
-        final Event undated = this.service.createEvent(this.editor, this.birth(null));
+        final Event undated = this.service.createEvent(this.editor, this.birth(null)).value();
         final Event late =
-                this.service.createEvent(
-                        this.editor, this.birth(GenealogicalDate.exact(PartialDate.ofYear(1920))));
+                this.service
+                        .createEvent(
+                                this.editor,
+                                this.birth(GenealogicalDate.exact(PartialDate.ofYear(1920))))
+                        .value();
         final Event early =
-                this.service.createEvent(
-                        this.editor, this.birth(GenealogicalDate.exact(PartialDate.ofYear(1890))));
+                this.service
+                        .createEvent(
+                                this.editor,
+                                this.birth(GenealogicalDate.exact(PartialDate.ofYear(1890))))
+                        .value();
 
         // One event per page, so that each cursor crosses from the dated events to the undated.
         final List<Event> descending = new ArrayList<>();
         String after = null;
         do {
             final CursorPage<Event> page =
-                    this.service.events(
-                            this.editor,
-                            EventFilter.all(),
-                            PageRequest.of(EventSort.DATE, SortOrder.DESC, after, 1));
+                    this.service
+                            .events(
+                                    this.editor,
+                                    EventFilter.all(),
+                                    PageRequest.of(EventSort.DATE, SortOrder.DESC, after, 1))
+                            .value();
             descending.addAll(page.items());
             after = page.next();
         } while (after != null);
@@ -211,13 +239,18 @@ class EventServiceTest {
     void listsInTheOrderOfCreation() {
         final List<Event> created =
                 List.of(
-                        this.service.createEvent(
-                                this.editor,
-                                this.birth(GenealogicalDate.exact(PartialDate.ofYear(1920)))),
-                        this.service.createEvent(this.editor, this.birth(null)),
-                        this.service.createEvent(
-                                this.editor,
-                                this.birth(GenealogicalDate.exact(PartialDate.ofYear(1890)))));
+                                this.service.createEvent(
+                                        this.editor,
+                                        this.birth(
+                                                GenealogicalDate.exact(PartialDate.ofYear(1920)))),
+                                this.service.createEvent(this.editor, this.birth(null)),
+                                this.service.createEvent(
+                                        this.editor,
+                                        this.birth(
+                                                GenealogicalDate.exact(PartialDate.ofYear(1890)))))
+                        .stream()
+                        .map(Related::value)
+                        .toList();
         // Ids order events only to the millisecond, so the ids decide.
         final List<Event> byId =
                 created.stream().sorted(Comparator.comparing(e -> e.id().toString())).toList();
@@ -228,13 +261,16 @@ class EventServiceTest {
                                         this.editor,
                                         EventFilter.all(),
                                         PageRequest.of(EventSort.CREATED, SortOrder.ASC, null, 50))
+                                .value()
                                 .items())
                 .containsExactlyElementsOf(byId);
         final CursorPage<Event> first =
-                this.service.events(
-                        this.editor,
-                        EventFilter.all(),
-                        PageRequest.of(EventSort.CREATED, SortOrder.DESC, null, 2));
+                this.service
+                        .events(
+                                this.editor,
+                                EventFilter.all(),
+                                PageRequest.of(EventSort.CREATED, SortOrder.DESC, null, 2))
+                        .value();
         assertThat(first.items()).containsExactly(byId.get(2), byId.get(1));
         assertThat(
                         this.service
@@ -243,6 +279,7 @@ class EventServiceTest {
                                         EventFilter.all(),
                                         PageRequest.of(
                                                 EventSort.CREATED, SortOrder.DESC, first.next(), 2))
+                                .value()
                                 .items())
                 .containsExactly(byId.get(0));
         // A cursor reads on only in its own sort and order.
@@ -298,7 +335,7 @@ class EventServiceTest {
 
     @Test
     void checksVersionsAccessAndExistence() {
-        final Event birth = this.service.createEvent(this.editor, this.birth(null));
+        final Event birth = this.service.createEvent(this.editor, this.birth(null)).value();
         final UserId contributor = this.tree.user(Role.CONTRIBUTOR);
 
         assertThatThrownBy(() -> this.service.deleteEvent(contributor, birth.id(), 0))

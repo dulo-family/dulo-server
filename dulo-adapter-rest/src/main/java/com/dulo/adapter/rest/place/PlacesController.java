@@ -4,15 +4,21 @@ import com.dulo.adapter.rest.audit.ChangeEventResponse;
 import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.error.LinksProblem;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
+import com.dulo.adapter.rest.related.PageWithRelated;
+import com.dulo.adapter.rest.related.WithRelated;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.place.port.in.ManagePlacesUseCase;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceSort;
+import com.dulo.domain.shared.SortOrder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -82,10 +88,10 @@ class PlacesController {
         this.places = places;
     }
 
-    private static ResponseEntity<PlaceResponse> withETag(final Place place) {
+    private static ResponseEntity<WithRelated<PlaceResponse>> withETag(final Related<Place> place) {
         return ResponseEntity.ok()
-                .eTag(Versions.etag(place.version()))
-                .body(PlaceResponse.from(place));
+                .eTag(Versions.etag(place.value().version()))
+                .body(WithRelated.from(place, PlaceResponse::from));
     }
 
     @Operation(
@@ -95,26 +101,24 @@ class PlacesController {
                             + " Latin ones.")
     @ApiResponse(responseCode = "200", description = "One page of places")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<PlaceResponse> places(
+    PageWithRelated<PlaceResponse> places(
             final Principal principal,
             @Parameter(
                             description =
                                     "Only places whose name contains every word of this text."
                                             + ListParameters.SEARCH_DESCRIPTION)
-                    @RequestParam(name = "q", required = false)
+                    @RequestParam(name = "q")
                     final @Nullable String search,
-            @Parameter(
-                            description = ListParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = ListParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
                     final int limit) {
-        return PageResponse.from(
+        return PageWithRelated.from(
                 this.places.places(
                         Callers.id(principal),
                         search,
@@ -139,7 +143,8 @@ class PlacesController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PlaceResponse> place(final Principal principal, @PathVariable final String id) {
+    ResponseEntity<WithRelated<PlaceResponse>> place(
+            final Principal principal, @PathVariable final String id) {
         return withETag(this.places.place(Callers.id(principal), PlaceId.parse(id)));
     }
 
@@ -160,12 +165,13 @@ class PlacesController {
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PlaceResponse> createPlace(
+    ResponseEntity<WithRelated<PlaceResponse>> createPlace(
             final Principal principal, @RequestBody final PlaceRequest request) {
-        final Place place = this.places.createPlace(Callers.id(principal), request.toContent());
-        return ResponseEntity.created(URI.create(BASE + "/" + place.id()))
-                .eTag(Versions.etag(place.version()))
-                .body(PlaceResponse.from(place));
+        final Related<Place> place =
+                this.places.createPlace(Callers.id(principal), request.toContent());
+        return ResponseEntity.created(URI.create(BASE + "/" + place.value().id()))
+                .eTag(Versions.etag(place.value().version()))
+                .body(WithRelated.from(place, PlaceResponse::from));
     }
 
     @Operation(
@@ -211,7 +217,7 @@ class PlacesController {
             path = "/{id}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PlaceResponse> replacePlace(
+    ResponseEntity<WithRelated<PlaceResponse>> replacePlace(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -219,7 +225,7 @@ class PlacesController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final PlaceRequest request) {
         return withETag(
@@ -249,11 +255,11 @@ class PlacesController {
             description =
                     "Other records refer to the place and the deletion isn't confirmed. The"
                             + " problem type is `urn:dulo:problem:has-links`. Its `links` member"
-                            + " lists the references a confirmed deletion removes.",
+                            + " lists the references a confirmed deletion removes; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -281,7 +287,7 @@ class PlacesController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Delete it even if other records refer to it.")
                     @RequestParam(defaultValue = "false")
@@ -324,11 +330,11 @@ class PlacesController {
             description =
                     "Some links can't come back and the restore isn't confirmed. The problem type"
                             + " is `urn:dulo:problem:restore-conflict`. Its `links` member lists"
-                            + " them: the other record and the field.",
+                            + " them: the other record and the field; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -351,7 +357,7 @@ class PlacesController {
             path = "/{id}/restore",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PlaceResponse> restorePlace(
+    ResponseEntity<WithRelated<PlaceResponse>> restorePlace(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -360,7 +366,7 @@ class PlacesController {
                             description =
                                     "The version you saw, from the ETag. Required while the"
                                             + " place exists; leave it out for a deleted one.")
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Restore even if some links can't come back.")
                     @RequestParam(defaultValue = "false")
@@ -400,22 +406,17 @@ class PlacesController {
     PageResponse<ChangeEventResponse> placeHistory(
             final Principal principal,
             @PathVariable final String id,
-            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
                     final @Nullable String actor,
-            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION) @RequestParam
                     final @Nullable Instant from,
-            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION) @RequestParam
                     final @Nullable Instant to,
-            @Parameter(
-                            description = HistoryParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = HistoryParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)

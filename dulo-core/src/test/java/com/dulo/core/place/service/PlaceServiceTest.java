@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.Genealogy;
@@ -49,19 +50,26 @@ class PlaceServiceTest {
     @Test
     void createsReadsAndReplacesPlaces() {
         final Place county =
-                this.service.createPlace(
-                        this.editor,
-                        new PlaceContent(
-                                "Kreis Mitte",
-                                PlaceType.COUNTY,
-                                new Coordinates(48.2, 11.5),
-                                null));
-        final Place town = this.service.createPlace(this.editor, content("Dorf", county.id()));
+                this.service
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent(
+                                        "Kreis Mitte",
+                                        PlaceType.COUNTY,
+                                        new Coordinates(48.2, 11.5),
+                                        null))
+                        .value();
+        final Place town =
+                this.service.createPlace(this.editor, content("Dorf", county.id())).value();
 
-        assertThat(this.service.place(this.editor, town.id())).isEqualTo(town);
+        final Related<Place> read = this.service.place(this.editor, town.id());
+        assertThat(read.value()).isEqualTo(town);
+        assertThat(read.related().places()).containsOnlyKeys(county.id());
         final Place renamed =
-                this.service.replacePlace(
-                        this.editor, town.id(), town.version(), content("Neudorf", null));
+                this.service
+                        .replacePlace(
+                                this.editor, town.id(), town.version(), content("Neudorf", null))
+                        .value();
         assertThat(renamed.name()).isEqualTo("Neudorf");
         assertThat(renamed.enclosedBy()).isNull();
         assertThat(renamed.version()).isEqualTo(town.version() + 1);
@@ -100,13 +108,19 @@ class PlaceServiceTest {
         }
 
         final CursorPage<Place> first =
-                this.service.places(
-                        this.editor, null, PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 2));
+                this.service
+                        .places(
+                                this.editor,
+                                null,
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 2))
+                        .value();
         final CursorPage<Place> second =
-                this.service.places(
-                        this.editor,
-                        null,
-                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 2));
+                this.service
+                        .places(
+                                this.editor,
+                                null,
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 2))
+                        .value();
 
         assertThat(first.items()).extracting(Place::name).containsExactly("Aachen", "Bergen");
         assertThat(second.items()).extracting(Place::name).containsExactly("Berlin", "Celle");
@@ -117,6 +131,7 @@ class PlaceServiceTest {
                                         this.editor,
                                         " BER ",
                                         PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                                .value()
                                 .items())
                 .extracting(Place::name)
                 .containsExactly("Bergen", "Berlin");
@@ -136,9 +151,11 @@ class PlaceServiceTest {
 
     @Test
     void enclosingPlacesMustExistAndNeverLoop() {
-        final Place country = this.service.createPlace(this.editor, content("Land", null));
-        final Place county = this.service.createPlace(this.editor, content("Kreis", country.id()));
-        final Place town = this.service.createPlace(this.editor, content("Stadt", county.id()));
+        final Place country = this.service.createPlace(this.editor, content("Land", null)).value();
+        final Place county =
+                this.service.createPlace(this.editor, content("Kreis", country.id())).value();
+        final Place town =
+                this.service.createPlace(this.editor, content("Stadt", county.id())).value();
 
         assertThatThrownBy(() ->
                         this.service.createPlace(this.editor, content("Nowhere", PlaceId.newId())))
@@ -156,8 +173,9 @@ class PlaceServiceTest {
 
     @Test
     void deletingAPlaceWithPlacesInItNeedsConfirmation() {
-        final Place county = this.service.createPlace(this.editor, content("Kreis", null));
-        final Place town = this.service.createPlace(this.editor, content("Stadt", county.id()));
+        final Place county = this.service.createPlace(this.editor, content("Kreis", null)).value();
+        final Place town =
+                this.service.createPlace(this.editor, content("Stadt", county.id())).value();
         final List<Link> links =
                 List.of(new Link(EntityType.PLACE, town.id().toString(), "enclosedBy"));
 
@@ -168,7 +186,7 @@ class PlaceServiceTest {
         this.service.deletePlace(this.editor, county.id(), county.version(), true);
 
         assertThat(this.tree.places().find(county.id())).isEmpty();
-        assertThat(this.service.place(this.editor, town.id()).enclosedBy()).isNull();
+        assertThat(this.service.place(this.editor, town.id()).value().enclosedBy()).isNull();
         // The unlinking and the deletion are one action, and the deletion lists the links.
         final List<ChangeEvent> last = this.tree.changes().all().subList(2, 4);
         assertThat(last)
@@ -193,11 +211,11 @@ class PlaceServiceTest {
 
     @Test
     void checksVersionsAccessAndExistence() {
-        final Place town = this.service.createPlace(this.editor, content("Stadt", null));
+        final Place town = this.service.createPlace(this.editor, content("Stadt", null)).value();
         final UserId viewer = this.tree.user(Role.VIEWER);
         final UserId contributor = this.tree.user(Role.CONTRIBUTOR);
 
-        assertThat(this.service.place(viewer, town.id())).isEqualTo(town);
+        assertThat(this.service.place(viewer, town.id()).value()).isEqualTo(town);
         assertThatThrownBy(() -> this.service.createPlace(viewer, content("No", null)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() ->
@@ -225,7 +243,7 @@ class PlaceServiceTest {
 
     @Test
     void deletingAPlaceWithEventsThereNeedsConfirmation() {
-        final Place church = this.service.createPlace(this.editor, content("Kirche", null));
+        final Place church = this.service.createPlace(this.editor, content("Kirche", null)).value();
         final Event wedding =
                 this.tree
                         .eventService()
@@ -238,7 +256,8 @@ class PlaceServiceTest {
                                         church.id(),
                                         null,
                                         null,
-                                        List.of()));
+                                        List.of()))
+                        .value();
 
         assertThatThrownBy(() ->
                         this.service.deletePlace(this.editor, church.id(), church.version(), false))

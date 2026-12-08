@@ -119,6 +119,27 @@ class AccessPolicyTest {
     }
 
     @Test
+    void grantsTellWhichEnabledFeaturesTheRolesLetTheUserView() {
+        this.overrides = new FeatureOverrides(Map.of(Feature.MAP_VIEW, true));
+        final UserId viewer = this.user(UserStatus.ACTIVE, Role.VIEWER);
+        final UserId root = this.users.save(this.newUser(UserStatus.ACTIVE).asRoot()).id();
+
+        final Grant grant = this.policy.grant(viewer, Feature.PEOPLE, Access.VIEW);
+
+        assertThat(grant.actor().id()).isEqualTo(viewer);
+        assertThat(grant.viewable())
+                .containsExactlyInAnyOrder(Feature.PEOPLE, Feature.PLACES, Feature.MAP_VIEW);
+        assertThat(this.policy.grant(root, Feature.PLACES, Access.DELETE).viewable())
+                .containsExactlyInAnyOrder(
+                        Feature.PEOPLE, Feature.PLACES, Feature.MAP_VIEW, Feature.ADMINISTRATION);
+        assertDenied(
+                () -> this.policy.grant(viewer, Feature.PEOPLE, Access.EDIT), Reason.NOT_PERMITTED);
+        assertDenied(
+                () -> this.policy.grant(root, Feature.TIMELINE, Access.VIEW),
+                Reason.FEATURE_DISABLED);
+    }
+
+    @Test
     void inactiveAndUnknownUsersAreDenied() {
         final UserId pending = this.user(UserStatus.PENDING, Role.ADMIN);
         final UserId disabled = this.user(UserStatus.DISABLED, Role.ADMIN);

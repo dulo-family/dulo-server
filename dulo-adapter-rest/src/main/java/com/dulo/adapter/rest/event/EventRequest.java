@@ -1,6 +1,12 @@
 package com.dulo.adapter.rest.event;
 
+import com.dulo.adapter.rest.genealogy.DateBody;
+import com.dulo.adapter.rest.genealogy.EventTypes;
+import com.dulo.adapter.rest.genealogy.ParticipantBody;
+import com.dulo.adapter.rest.openapi.KeysOf;
+import com.dulo.adapter.rest.request.RequestBodies;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
+import com.dulo.domain.event.EventType;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.place.PlaceId;
 
@@ -12,7 +18,7 @@ import java.util.List;
 
 /** Everything about an event; a change replaces all of it. */
 record EventRequest(
-        @Schema(description = EventTypes.DESCRIPTION, example = "birth") String type,
+        @Schema(example = "birth") @KeysOf(EventType.class) String type,
         @Schema(description = "What happened, for the type `custom` only.")
                 @Nullable String customType,
         @Nullable DateBody date,
@@ -27,9 +33,8 @@ record EventRequest(
      * @throws IllegalArgumentException for missing or invalid values
      */
     EventContent toContent() {
-        if (this.type == null || this.participants == null) {
-            throw new IllegalArgumentException("'type' and 'participants' are required");
-        }
+        RequestBodies.requirePresent(
+                "'type' and 'participants' are required", this.type, this.participants);
         return new EventContent(
                 EventTypes.parse(this.type),
                 this.customType,

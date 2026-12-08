@@ -353,7 +353,8 @@ class PersonServiceTest {
                                 new FamilyContent(
                                         List.of(mother.id()),
                                         RelationshipType.UNKNOWN,
-                                        List.of(new Child(child.id(), ChildRelation.BIRTH))));
+                                        List.of(new Child(child.id(), ChildRelation.BIRTH))))
+                        .value();
         final Event birth =
                 this.tree
                         .eventService()
@@ -370,7 +371,8 @@ class PersonServiceTest {
                                                 new Participant(
                                                         child.id(), ParticipantRole.PRINCIPAL),
                                                 new Participant(
-                                                        mother.id(), ParticipantRole.OTHER))));
+                                                        mother.id(), ParticipantRole.OTHER))))
+                        .value();
         final List<Link> links =
                 List.of(
                         new Link(EntityType.FAMILY, family.id().toString(), "partners"),

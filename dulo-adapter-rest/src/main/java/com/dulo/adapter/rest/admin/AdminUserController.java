@@ -1,6 +1,7 @@
 package com.dulo.adapter.rest.admin;
 
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
@@ -8,6 +9,7 @@ import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.access.port.in.ManageUsersUseCase;
 import com.dulo.core.access.port.in.ManageUsersUseCase.UserFilter;
 import com.dulo.domain.access.AccessLevel;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.User;
 import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserSort;
@@ -98,53 +100,36 @@ class AdminUserController {
                                     "Only users whose display name or email contains every word"
                                             + " of this text."
                                             + ListParameters.SEARCH_DESCRIPTION)
-                    @RequestParam(required = false)
+                    @RequestParam
                     final @Nullable String q,
             @Parameter(
                             description =
                                     "Only users with this level: the highest of their roles, from"
-                                            + " the provider and assigned by hand, or `none`.",
-                            schema =
-                                    @Schema(
-                                            allowableValues = {
-                                                "none",
-                                                "viewer",
-                                                "contributor",
-                                                "editor",
-                                                "admin"
-                                            }))
-                    @RequestParam(required = false)
+                                            + " the provider and assigned by hand, or `none`.")
+                    @KeysOf(AccessLevel.class)
+                    @RequestParam
                     final @Nullable String level,
             @Parameter(description = "Only users who sign in with this identity provider.")
-                    @RequestParam(required = false)
+                    @RequestParam
                     final @Nullable String provider,
-            @Parameter(
-                            description = "Only users with this status.",
-                            schema = @Schema(allowableValues = {"pending", "active", "disabled"}))
-                    @RequestParam(required = false)
+            @Parameter(description = "Only users with this status.")
+                    @KeysOf(UserStatus.class)
+                    @RequestParam
                     final @Nullable String status,
             @Parameter(
                             description =
                                     "What to sort by: when the users first or last signed in, or"
                                             + " the display name (the email without one). Users"
                                             + " with the same value are sorted by when they first"
-                                            + " signed in, in the same order.",
-                            schema =
-                                    @Schema(
-                                            allowableValues = {
-                                                "first-sign-in",
-                                                "name",
-                                                "last-sign-in"
-                                            }))
+                                            + " signed in, in the same order.")
+                    @KeysOf(UserSort.class)
                     @RequestParam(defaultValue = "first-sign-in")
                     final String sort,
-            @Parameter(
-                            description = ListParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = ListParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
@@ -241,7 +226,7 @@ class AdminUserController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final UserChangeRequest request) {
         return withETag(
@@ -310,7 +295,7 @@ class AdminUserController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch) {
         this.users.deleteUser(
                 Callers.id(principal), UserId.parse(id), Versions.fromIfMatch(ifMatch));

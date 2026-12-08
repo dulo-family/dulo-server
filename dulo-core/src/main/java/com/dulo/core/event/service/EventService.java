@@ -1,6 +1,7 @@
 package com.dulo.core.event.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
@@ -11,6 +12,9 @@ import com.dulo.core.event.port.out.EventRepository;
 import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.person.port.out.PersonRepository;
 import com.dulo.core.place.port.out.PlaceRepository;
+import com.dulo.core.related.port.in.RecordIds;
+import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
 import com.dulo.core.shared.port.in.VersionRequiredException;
@@ -49,6 +53,7 @@ public class EventService implements ManageEventsUseCase {
     private final FamilyRepository families;
     private final ChangeEventRepository changes;
     private final AccessPolicy accessPolicy;
+    private final RelatedRecordsReader related;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -59,6 +64,7 @@ public class EventService implements ManageEventsUseCase {
             final FamilyRepository families,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.eventRecords = eventRecords;
@@ -67,6 +73,7 @@ public class EventService implements ManageEventsUseCase {
         this.families = families;
         this.changes = changes;
         this.accessPolicy = accessPolicy;
+        this.related = related;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -79,33 +86,36 @@ public class EventService implements ManageEventsUseCase {
     }
 
     @Override
-    public CursorPage<Event> events(
+    public Related<CursorPage<Event>> events(
             final UserId caller, final EventFilter filter, final PageRequest<EventSort> page) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.EVENTS, Access.VIEW);
-            return page.page(
-                    this.eventRecords.find(
-                            filter.participant(),
-                            filter.place(),
-                            filter.family(),
-                            filter.type(),
-                            page),
-                    event -> page.sort().position(event, page.order()));
+            final Grant grant = this.accessPolicy.grant(caller, Feature.EVENTS, Access.VIEW);
+            return this.related.withPage(
+                    grant,
+                    page.page(
+                            this.eventRecords.find(
+                                    filter.participant(),
+                                    filter.place(),
+                                    filter.family(),
+                                    filter.type(),
+                                    page),
+                            event -> page.sort().position(event, page.order())),
+                    RecordIds::linkedFrom);
         });
     }
 
     @Override
-    public Event event(final UserId caller, final EventId id) {
+    public Related<Event> event(final UserId caller, final EventId id) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.EVENTS, Access.VIEW);
-            return this.find(id);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.EVENTS, Access.VIEW);
+            return this.withRelated(grant, this.find(id));
         });
     }
 
     @Override
-    public Event createEvent(final UserId caller, final EventContent content) {
+    public Related<Event> createEvent(final UserId caller, final EventContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.EVENTS, Access.CREATE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.EVENTS, Access.CREATE);
             final Event event =
                     Event.create(
                             content.type(),
@@ -118,18 +128,18 @@ public class EventService implements ManageEventsUseCase {
             this.checkReferences(event);
             final Event stored = this.eventRecords.save(event);
             this.recorder.changeSet(caller).created(EventFields.INSTANCE, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
     @Override
-    public Event replaceEvent(
+    public Related<Event> replaceEvent(
             final UserId caller,
             final EventId id,
             final long expectedVersion,
             final EventContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.EVENTS, Access.EDIT);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.EVENTS, Access.EDIT);
             final Event existing = this.find(id);
             checkVersion(existing, expectedVersion);
             final Event changed =
@@ -146,7 +156,7 @@ public class EventService implements ManageEventsUseCase {
             this.checkReferences(changed);
             final Event stored = this.eventRecords.save(changed);
             this.recorder.changeSet(caller).changed(EventFields.INSTANCE, existing, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -163,7 +173,7 @@ public class EventService implements ManageEventsUseCase {
     }
 
     @Override
-    public Event restoreEvent(
+    public Related<Event> restoreEvent(
             final UserId caller,
             final EventId id,
             final ChangeEventId eventId,
@@ -175,8 +185,11 @@ public class EventService implements ManageEventsUseCase {
                 throw new NotFoundException("Event", id);
             }
             final Optional<Event> current = this.eventRecords.find(id);
-            this.accessPolicy.require(
-                    caller, Feature.EVENTS, current.isPresent() ? Access.EDIT : Access.CREATE);
+            final Grant grant =
+                    this.accessPolicy.grant(
+                            caller,
+                            Feature.EVENTS,
+                            current.isPresent() ? Access.EDIT : Access.CREATE);
             Event target =
                     EventFields.INSTANCE.fromFields(
                             id.toString(), Replay.stateAfter(history, eventId));
@@ -209,14 +222,18 @@ public class EventService implements ManageEventsUseCase {
                 target = target.withoutFamily();
             }
             if (!conflicts.isEmpty() && !confirmed) {
-                throw new RestoreConflictException("event", id, conflicts);
+                throw new RestoreConflictException(
+                        "event",
+                        id,
+                        conflicts,
+                        this.related.summarize(grant, RecordIds.namedIn(conflicts)));
             }
             // The record is already as it was: nothing to change.
             if (current.isPresent()
                     && EventFields.INSTANCE
                             .fields(current.get())
                             .equals(EventFields.INSTANCE.fields(target))) {
-                return current.get();
+                return this.withRelated(grant, current.get());
             }
             final Event stored =
                     this.eventRecords.save(
@@ -233,7 +250,7 @@ public class EventService implements ManageEventsUseCase {
             this.recorder
                     .changeSet(caller)
                     .restored(EventFields.INSTANCE, current.orElse(null), stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -268,5 +285,9 @@ public class EventService implements ManageEventsUseCase {
 
     private Event find(final EventId id) {
         return this.eventRecords.find(id).orElseThrow(() -> new NotFoundException("Event", id));
+    }
+
+    private Related<Event> withRelated(final Grant grant, final Event event) {
+        return this.related.with(grant, event, RecordIds.linkedFrom(event));
     }
 }

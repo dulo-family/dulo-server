@@ -1,9 +1,11 @@
 package com.dulo.adapter.rest.me;
 
 import com.dulo.adapter.rest.access.FeatureAccess;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.core.access.port.in.CurrentUserView;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.user.User;
+import com.dulo.domain.user.UserStatus;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -18,7 +20,7 @@ record MeResponse(
         @Schema(description = "The identity provider the user signs in with.") String provider,
         @Nullable String email,
         @Nullable String displayName,
-        @Schema(allowableValues = {"active", "pending", "disabled"}) String status,
+        @KeysOf(UserStatus.class) String status,
         @Schema(description = "True for the user who did the initial setup.") boolean root,
         @Schema(
                         description =

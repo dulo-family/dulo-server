@@ -7,6 +7,7 @@ import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase.FamilyContent;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.testing.Genealogy;
@@ -64,23 +65,30 @@ class FamilyServiceTest {
 
     @Test
     void createsReadsReplacesAndListsFamilies() {
-        final Family family = this.service.createFamily(this.editor, this.parentsWithChild());
+        final Family family =
+                this.service.createFamily(this.editor, this.parentsWithChild()).value();
         final Family other =
-                this.service.createFamily(
-                        this.editor,
-                        new FamilyContent(
-                                List.of(this.father), RelationshipType.UNKNOWN, List.of()));
+                this.service
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(this.father), RelationshipType.UNKNOWN, List.of()))
+                        .value();
 
-        assertThat(this.service.family(this.editor, family.id())).isEqualTo(family);
+        final Related<Family> read = this.service.family(this.editor, family.id());
+        assertThat(read.value()).isEqualTo(family);
+        assertThat(read.related().people()).containsOnlyKeys(this.mother, this.father, this.child);
         final Family changed =
-                this.service.replaceFamily(
-                        this.editor,
-                        family.id(),
-                        family.version(),
-                        new FamilyContent(
-                                List.of(this.mother),
-                                RelationshipType.PARTNERS,
-                                List.of(new Child(this.child, ChildRelation.ADOPTED))));
+                this.service
+                        .replaceFamily(
+                                this.editor,
+                                family.id(),
+                                family.version(),
+                                new FamilyContent(
+                                        List.of(this.mother),
+                                        RelationshipType.PARTNERS,
+                                        List.of(new Child(this.child, ChildRelation.ADOPTED))))
+                        .value();
         assertThat(changed.version()).isEqualTo(1);
         assertThat(
                         this.service
@@ -115,15 +123,19 @@ class FamilyServiceTest {
 
         // Ids order families only to the millisecond, so either may come first.
         final CursorPage<Family> first =
-                this.service.families(
-                        this.editor,
-                        null,
-                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 1));
+                this.service
+                        .families(
+                                this.editor,
+                                null,
+                                PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 1))
+                        .value();
         final CursorPage<Family> second =
-                this.service.families(
-                        this.editor,
-                        null,
-                        PageRequest.of(FamilySort.CREATED, SortOrder.ASC, first.next(), 1));
+                this.service
+                        .families(
+                                this.editor,
+                                null,
+                                PageRequest.of(FamilySort.CREATED, SortOrder.ASC, first.next(), 1))
+                        .value();
         assertThat(List.of(first.items().getFirst().id(), second.items().getFirst().id()))
                 .containsExactlyInAnyOrder(family.id(), other.id());
         assertThat(second.next()).isNull();
@@ -134,6 +146,7 @@ class FamilyServiceTest {
                                         null,
                                         PageRequest.of(
                                                 FamilySort.CREATED, SortOrder.DESC, null, 50))
+                                .value()
                                 .items())
                 .containsExactly(second.items().getFirst(), first.items().getFirst());
         assertThatThrownBy(
@@ -145,6 +158,7 @@ class FamilyServiceTest {
                                         this.editor,
                                         this.mother,
                                         PageRequest.of(FamilySort.CREATED, SortOrder.ASC, null, 50))
+                                .value()
                                 .items())
                 .extracting(Family::id)
                 .containsExactly(family.id());
@@ -165,7 +179,8 @@ class FamilyServiceTest {
 
     @Test
     void deletingAFamilyWithEventsNeedsConfirmation() {
-        final Family family = this.service.createFamily(this.editor, this.parentsWithChild());
+        final Family family =
+                this.service.createFamily(this.editor, this.parentsWithChild()).value();
         final Event wedding =
                 this.tree
                         .eventService()
@@ -178,7 +193,8 @@ class FamilyServiceTest {
                                         null,
                                         family.id(),
                                         null,
-                                        List.of()));
+                                        List.of()))
+                        .value();
         final List<Link> links =
                 List.of(new Link(EntityType.EVENT, wedding.id().toString(), "family"));
 
@@ -208,7 +224,8 @@ class FamilyServiceTest {
 
     @Test
     void checksVersionsAccessAndExistence() {
-        final Family family = this.service.createFamily(this.editor, this.parentsWithChild());
+        final Family family =
+                this.service.createFamily(this.editor, this.parentsWithChild()).value();
         final UserId viewer = this.tree.user(Role.VIEWER);
 
         assertThatThrownBy(() -> this.service.createFamily(viewer, this.parentsWithChild()))

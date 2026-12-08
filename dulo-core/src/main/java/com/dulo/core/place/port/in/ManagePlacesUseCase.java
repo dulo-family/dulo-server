@@ -1,6 +1,7 @@
 package com.dulo.core.place.port.in;
 
 import com.dulo.core.audit.port.in.HistoryFilter;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.audit.ChangeEvent;
 import com.dulo.domain.audit.ChangeEventId;
@@ -17,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Lists, reads and changes places. Needs the {@code places} feature, with the access each method
- * names.
+ * names. Records and pages come with summaries of the records they link to, of the types the caller
+ * may view, read in the same unit of work.
  */
 public interface ManagePlacesUseCase {
 
@@ -30,21 +32,22 @@ public interface ManagePlacesUseCase {
      *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view places
      */
-    CursorPage<Place> places(UserId caller, @Nullable String search, PageRequest<PlaceSort> page);
+    Related<CursorPage<Place>> places(
+            UserId caller, @Nullable String search, PageRequest<PlaceSort> page);
 
     /**
      * Needs view access.
      *
      * @throws com.dulo.domain.shared.NotFoundException if the place doesn't exist
      */
-    Place place(UserId caller, PlaceId id);
+    Related<Place> place(UserId caller, PlaceId id);
 
     /**
      * Needs create access.
      *
      * @throws IllegalArgumentException if the enclosing place doesn't exist
      */
-    Place createPlace(UserId caller, PlaceContent content);
+    Related<Place> createPlace(UserId caller, PlaceContent content);
 
     /**
      * Replaces everything about the place. Needs edit access.
@@ -55,7 +58,8 @@ public interface ManagePlacesUseCase {
      * @throws IllegalArgumentException if the enclosing place doesn't exist, or the place would lie
      *     in itself
      */
-    Place replacePlace(UserId caller, PlaceId id, long expectedVersion, PlaceContent content);
+    Related<Place> replacePlace(
+            UserId caller, PlaceId id, long expectedVersion, PlaceContent content);
 
     /**
      * Deletes the place. Needs delete access.
@@ -86,7 +90,7 @@ public interface ManagePlacesUseCase {
      * @throws com.dulo.core.shared.port.in.RestoreConflictException if some links can't come back
      *     and the restore is not confirmed
      */
-    Place restorePlace(
+    Related<Place> restorePlace(
             UserId caller,
             PlaceId id,
             ChangeEventId eventId,

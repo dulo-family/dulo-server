@@ -1,7 +1,9 @@
 package com.dulo.adapter.rest.admin;
 
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.domain.access.Role;
 import com.dulo.domain.user.User;
+import com.dulo.domain.user.UserStatus;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -16,7 +18,7 @@ record AdminUserResponse(
         @Schema(description = "The identity provider the user signs in with.") String provider,
         @Nullable String email,
         @Nullable String displayName,
-        @Schema(allowableValues = {"active", "pending", "disabled"}) String status,
+        @KeysOf(UserStatus.class) String status,
         @Schema(description = "True for the user who did the initial setup.") boolean root,
         @Schema(description = "Roles mapped from the provider's claims at the last sign-in.")
                 List<String> claimRoles,

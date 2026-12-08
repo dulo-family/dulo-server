@@ -1,6 +1,7 @@
 package com.dulo.core.family.service;
 
 import com.dulo.core.access.service.AccessPolicy;
+import com.dulo.core.access.service.Grant;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.audit.port.out.ChangeEventRepository;
 import com.dulo.core.audit.recording.ChangeRecorder;
@@ -12,6 +13,9 @@ import com.dulo.core.event.service.EventFields;
 import com.dulo.core.family.port.in.ManageFamiliesUseCase;
 import com.dulo.core.family.port.out.FamilyRepository;
 import com.dulo.core.person.port.out.PersonRepository;
+import com.dulo.core.related.port.in.RecordIds;
+import com.dulo.core.related.port.in.Related;
+import com.dulo.core.related.service.RelatedRecordsReader;
 import com.dulo.core.shared.port.in.HasLinksException;
 import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.core.shared.port.in.RestoreConflictException;
@@ -50,6 +54,7 @@ public class FamilyService implements ManageFamiliesUseCase {
     private final EventRepository eventRecords;
     private final ChangeEventRepository changes;
     private final AccessPolicy accessPolicy;
+    private final RelatedRecordsReader related;
     private final ChangeRecorder recorder;
     private final UnitOfWork unitOfWork;
 
@@ -59,6 +64,7 @@ public class FamilyService implements ManageFamiliesUseCase {
             final EventRepository eventRecords,
             final ChangeEventRepository changes,
             final AccessPolicy accessPolicy,
+            final RelatedRecordsReader related,
             final ChangeRecorder recorder,
             final UnitOfWork unitOfWork) {
         this.families = families;
@@ -66,6 +72,7 @@ public class FamilyService implements ManageFamiliesUseCase {
         this.eventRecords = eventRecords;
         this.changes = changes;
         this.accessPolicy = accessPolicy;
+        this.related = related;
         this.recorder = recorder;
         this.unitOfWork = unitOfWork;
     }
@@ -78,46 +85,49 @@ public class FamilyService implements ManageFamiliesUseCase {
     }
 
     @Override
-    public CursorPage<Family> families(
+    public Related<CursorPage<Family>> families(
             final UserId caller,
             final @Nullable PersonId member,
             final PageRequest<FamilySort> page) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.VIEW);
-            return page.page(this.families.find(member, page), FamilySort::position);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.VIEW);
+            return this.related.withPage(
+                    grant,
+                    page.page(this.families.find(member, page), FamilySort::position),
+                    RecordIds::linkedFrom);
         });
     }
 
     @Override
-    public Family family(final UserId caller, final FamilyId id) {
+    public Related<Family> family(final UserId caller, final FamilyId id) {
         return this.unitOfWork.read(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.VIEW);
-            return this.find(id);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.VIEW);
+            return this.withRelated(grant, this.find(id));
         });
     }
 
     @Override
-    public Family createFamily(final UserId caller, final FamilyContent content) {
+    public Related<Family> createFamily(final UserId caller, final FamilyContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.CREATE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.CREATE);
             final Family family =
                     Family.create(
                             content.partners(), content.relationshipType(), content.children());
             this.checkMembers(family);
             final Family stored = this.families.save(family);
             this.recorder.changeSet(caller).created(FamilyFields.INSTANCE, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
     @Override
-    public Family replaceFamily(
+    public Related<Family> replaceFamily(
             final UserId caller,
             final FamilyId id,
             final long expectedVersion,
             final FamilyContent content) {
         return this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.EDIT);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.EDIT);
             final Family existing = this.find(id);
             checkVersion(existing, expectedVersion);
             final Family changed =
@@ -130,7 +140,7 @@ public class FamilyService implements ManageFamiliesUseCase {
             this.checkMembers(changed);
             final Family stored = this.families.save(changed);
             this.recorder.changeSet(caller).changed(FamilyFields.INSTANCE, existing, stored);
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -141,7 +151,7 @@ public class FamilyService implements ManageFamiliesUseCase {
             final long expectedVersion,
             final boolean confirmed) {
         this.unitOfWork.write(() -> {
-            this.accessPolicy.require(caller, Feature.FAMILIES, Access.DELETE);
+            final Grant grant = this.accessPolicy.grant(caller, Feature.FAMILIES, Access.DELETE);
             final Family family = this.find(id);
             checkVersion(family, expectedVersion);
             final List<Event> events = this.eventRecords.findOfFamily(id);
@@ -154,7 +164,11 @@ public class FamilyService implements ManageFamiliesUseCase {
                                             EventFields.FAMILY))
                             .toList();
             if (!links.isEmpty() && !confirmed) {
-                throw new HasLinksException("family", id, links);
+                throw new HasLinksException(
+                        "family",
+                        id,
+                        links,
+                        this.related.summarize(grant, RecordIds.namedIn(links)));
             }
             final ChangeSet changeSet = this.recorder.changeSet(caller);
             for (final Event event : events) {
@@ -168,7 +182,7 @@ public class FamilyService implements ManageFamiliesUseCase {
     }
 
     @Override
-    public Family restoreFamily(
+    public Related<Family> restoreFamily(
             final UserId caller,
             final FamilyId id,
             final ChangeEventId eventId,
@@ -181,8 +195,11 @@ public class FamilyService implements ManageFamiliesUseCase {
                 throw new NotFoundException("Family", id);
             }
             final Optional<Family> current = this.families.find(id);
-            this.accessPolicy.require(
-                    caller, Feature.FAMILIES, current.isPresent() ? Access.EDIT : Access.CREATE);
+            final Grant grant =
+                    this.accessPolicy.grant(
+                            caller,
+                            Feature.FAMILIES,
+                            current.isPresent() ? Access.EDIT : Access.CREATE);
             Family target =
                     FamilyFields.INSTANCE.fromFields(
                             id.toString(), Replay.stateAfter(history, eventId));
@@ -225,14 +242,18 @@ public class FamilyService implements ManageFamiliesUseCase {
                 }
             }
             if (!conflicts.isEmpty() && !confirmed) {
-                throw new RestoreConflictException("family", id, conflicts);
+                throw new RestoreConflictException(
+                        "family",
+                        id,
+                        conflicts,
+                        this.related.summarize(grant, RecordIds.namedIn(conflicts)));
             }
             // The record is already as it was: nothing to change.
             if (current.isPresent()
                     && FamilyFields.INSTANCE
                             .fields(current.get())
                             .equals(FamilyFields.INSTANCE.fields(target))) {
-                return current.get();
+                return this.withRelated(grant, current.get());
             }
             final Family stored =
                     this.families.save(
@@ -245,7 +266,7 @@ public class FamilyService implements ManageFamiliesUseCase {
             final ChangeSet changeSet = this.recorder.changeSet(caller);
             changeSet.restored(FamilyFields.INSTANCE, current.orElse(null), stored);
             relinks.forEach(relink -> relink.apply(changeSet));
-            return stored;
+            return this.withRelated(grant, stored);
         });
     }
 
@@ -268,5 +289,9 @@ public class FamilyService implements ManageFamiliesUseCase {
 
     private Family find(final FamilyId id) {
         return this.families.find(id).orElseThrow(() -> new NotFoundException("Family", id));
+    }
+
+    private Related<Family> withRelated(final Grant grant, final Family family) {
+        return this.related.with(grant, family, RecordIds.linkedFrom(family));
     }
 }

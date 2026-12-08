@@ -1,6 +1,7 @@
 package com.dulo.adapter.rest.audit;
 
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
@@ -8,6 +9,7 @@ import com.dulo.core.audit.port.in.QueryAuditLogUseCase;
 import com.dulo.core.audit.port.in.QueryAuditLogUseCase.AuditFilter;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.audit.EntityType;
+import com.dulo.domain.shared.SortOrder;
 import com.dulo.domain.user.UserId;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -85,38 +87,27 @@ class AuditController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageResponse<ChangeEventResponse> changes(
             final Principal principal,
-            @Parameter(
-                            description = "Only changes to records of this type.",
-                            schema =
-                                    @Schema(
-                                            allowableValues = {
-                                                "event", "family", "person", "place", "role",
-                                                "tree", "user"
-                                            }))
-                    @RequestParam(required = false)
+            @Parameter(description = "Only changes to records of this type.")
+                    @KeysOf(EntityType.class)
+                    @RequestParam
                     final @Nullable String entityType,
             @Parameter(
                             description =
                                     "Only changes to the record with this id. Combine it with"
                                             + " `entityType`: role keys are ids too.")
-                    @RequestParam(required = false)
+                    @RequestParam
                     final @Nullable String entityId,
-            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
                     final @Nullable String actor,
-            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION) @RequestParam
                     final @Nullable Instant from,
-            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION) @RequestParam
                     final @Nullable Instant to,
-            @Parameter(
-                            description = HistoryParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = HistoryParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)

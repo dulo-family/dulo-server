@@ -112,7 +112,8 @@ forced values through `FeatureOverridesPort`.
   `If-Match` with `Versions.fromIfMatch` (missing: 428, outdated: 412). Admin endpoints are under
   `/api/v1/admin/**`; CONTRIBUTING.md has the checklist for new endpoints.
 - `RequiredRecordComponentsConverter` marks every response record component as required unless
-  it's `@Nullable`.
+  it's `@Nullable`. Enum keys are listed from the enum with `@KeysOf`, never typed out in
+  `allowableValues`.
 - Every list of objects is paged, filtered and sorted with a direction on the server:
   `?q=&<filters>&sort=&order=&limit=&after=` → `{items, next}`. Use cases take a `PageRequest`
   (`ListSort`, `SortOrder`, cursor position, limit); adapters read it with `Keyset.page`, and

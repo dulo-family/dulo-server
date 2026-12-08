@@ -105,7 +105,7 @@ class SetupController {
                             name = TOKEN_HEADER,
                             description = TOKEN_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = TOKEN_HEADER, required = false)
+                    @RequestHeader(TOKEN_HEADER)
                     final @Nullable String token) {
         return SetupDefaultsResponse.from(this.defaults.defaults(token(token)));
     }
@@ -140,7 +140,7 @@ class SetupController {
                             name = TOKEN_HEADER,
                             description = TOKEN_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = TOKEN_HEADER, required = false)
+                    @RequestHeader(TOKEN_HEADER)
                     final @Nullable String token) {
         return new SetupConfigurationResponse(this.configuration.configuration(token(token)));
     }
@@ -196,7 +196,7 @@ class SetupController {
                             name = TOKEN_HEADER,
                             description = TOKEN_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = TOKEN_HEADER, required = false)
+                    @RequestHeader(TOKEN_HEADER)
                     final @Nullable String token,
             @RequestBody final SetupRequest request) {
         final TreeView tree =

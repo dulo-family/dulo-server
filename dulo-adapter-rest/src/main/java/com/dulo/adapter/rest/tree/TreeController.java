@@ -166,7 +166,7 @@ class TreeController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final TreeChangeRequest request) {
         final TreeView view =

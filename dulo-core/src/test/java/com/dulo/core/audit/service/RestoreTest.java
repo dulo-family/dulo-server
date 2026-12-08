@@ -132,20 +132,24 @@ class RestoreTest {
         final Person mother = this.person("Anna");
         final Person child = this.person("Karl");
         final Family family =
-                this.families.createFamily(
-                        this.editor,
-                        new FamilyContent(
-                                List.of(mother.id()),
-                                RelationshipType.MARRIED,
-                                List.of(new Child(child.id(), ChildRelation.ADOPTED))));
+                this.families
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(mother.id()),
+                                        RelationshipType.MARRIED,
+                                        List.of(new Child(child.id(), ChildRelation.ADOPTED))))
+                        .value();
         final Event birth =
-                this.events.createEvent(
-                        this.editor,
-                        event(
-                                null,
-                                family,
-                                new Participant(child.id(), ParticipantRole.PRINCIPAL),
-                                new Participant(mother.id(), ParticipantRole.WITNESS)));
+                this.events
+                        .createEvent(
+                                this.editor,
+                                event(
+                                        null,
+                                        family,
+                                        new Participant(child.id(), ParticipantRole.PRINCIPAL),
+                                        new Participant(mother.id(), ParticipantRole.WITNESS)))
+                        .value();
         this.people.deletePerson(this.editor, child.id(), child.version(), true);
         this.people.deletePerson(this.editor, mother.id(), mother.version(), true);
 
@@ -179,14 +183,21 @@ class RestoreTest {
     void linksThatCantComeBackNeedConfirmation() {
         final Person mother = this.person("Anna");
         final Family family =
-                this.families.createFamily(
-                        this.editor,
-                        new FamilyContent(
-                                List.of(mother.id()), RelationshipType.MARRIED, List.of()));
+                this.families
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(mother.id()), RelationshipType.MARRIED, List.of()))
+                        .value();
         final Event birth =
-                this.events.createEvent(
-                        this.editor,
-                        event(null, null, new Participant(mother.id(), ParticipantRole.OTHER)));
+                this.events
+                        .createEvent(
+                                this.editor,
+                                event(
+                                        null,
+                                        null,
+                                        new Participant(mother.id(), ParticipantRole.OTHER)))
+                        .value();
         this.people.deletePerson(this.editor, mother.id(), mother.version(), true);
         // The family takes two other partners, and the event is deleted.
         final Family full = this.tree.families().find(family.id()).orElseThrow();
@@ -230,16 +241,24 @@ class RestoreTest {
     @Test
     void aDeletedPlaceComesBackWithItsPlacesAndEvents() {
         final Place country =
-                this.places.createPlace(
-                        this.editor, new PlaceContent("Land", PlaceType.COUNTRY, null, null));
+                this.places
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("Land", PlaceType.COUNTRY, null, null))
+                        .value();
         final Place county =
-                this.places.createPlace(
-                        this.editor,
-                        new PlaceContent("Kreis", PlaceType.COUNTY, null, country.id()));
+                this.places
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("Kreis", PlaceType.COUNTY, null, country.id()))
+                        .value();
         final Place town =
-                this.places.createPlace(
-                        this.editor, new PlaceContent("Stadt", PlaceType.TOWN, null, county.id()));
-        final Event birth = this.events.createEvent(this.editor, event(county.id(), null));
+                this.places
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("Stadt", PlaceType.TOWN, null, county.id()))
+                        .value();
+        final Event birth = this.events.createEvent(this.editor, event(county.id(), null)).value();
         this.places.deletePlace(this.editor, county.id(), county.version(), true);
         this.places.deletePlace(this.editor, country.id(), country.version(), true);
         final ChangeEventId creation = this.first(EntityType.PLACE, county.id());
@@ -256,7 +275,8 @@ class RestoreTest {
                                                         EntityType.PLACE,
                                                         country.id().toString(),
                                                         "enclosedBy")));
-        final Place back = this.places.restorePlace(this.editor, county.id(), creation, null, true);
+        final Place back =
+                this.places.restorePlace(this.editor, county.id(), creation, null, true).value();
 
         assertThat(back.enclosedBy()).isNull();
         assertThat(this.tree.places().find(town.id()).orElseThrow().enclosedBy())
@@ -270,13 +290,15 @@ class RestoreTest {
         final Person mother = this.person("Anna");
         final Person father = this.person("Hans");
         final Family family =
-                this.families.createFamily(
-                        this.editor,
-                        new FamilyContent(
-                                List.of(mother.id(), father.id()),
-                                RelationshipType.MARRIED,
-                                List.of()));
-        final Event wedding = this.events.createEvent(this.editor, event(null, family));
+                this.families
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(mother.id(), father.id()),
+                                        RelationshipType.MARRIED,
+                                        List.of()))
+                        .value();
+        final Event wedding = this.events.createEvent(this.editor, event(null, family)).value();
         this.families.deleteFamily(this.editor, family.id(), family.version(), true);
         this.people.deletePerson(this.editor, father.id(), father.version(), false);
         final ChangeEventId creation = this.first(EntityType.FAMILY, family.id());
@@ -286,7 +308,7 @@ class RestoreTest {
                                 this.editor, family.id(), creation, null, false))
                 .isInstanceOf(RestoreConflictException.class);
         final Family back =
-                this.families.restoreFamily(this.editor, family.id(), creation, null, true);
+                this.families.restoreFamily(this.editor, family.id(), creation, null, true).value();
 
         assertThat(back.partners()).containsExactly(mother.id());
         assertThat(this.tree.events().find(wedding.id()).orElseThrow().family())
@@ -297,15 +319,20 @@ class RestoreTest {
     void aDeletedEventComesBackWithoutWhatIsGone() {
         final Person anna = this.person("Anna");
         final Place church =
-                this.places.createPlace(
-                        this.editor, new PlaceContent("Kirche", PlaceType.BUILDING, null, null));
+                this.places
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("Kirche", PlaceType.BUILDING, null, null))
+                        .value();
         final Event birth =
-                this.events.createEvent(
-                        this.editor,
-                        event(
-                                church.id(),
-                                null,
-                                new Participant(anna.id(), ParticipantRole.PRINCIPAL)));
+                this.events
+                        .createEvent(
+                                this.editor,
+                                event(
+                                        church.id(),
+                                        null,
+                                        new Participant(anna.id(), ParticipantRole.PRINCIPAL)))
+                        .value();
         this.events.deleteEvent(this.editor, birth.id(), birth.version());
         this.people.deletePerson(this.editor, anna.id(), anna.version(), false);
         final ChangeEventId creation = this.first(EntityType.EVENT, birth.id());
@@ -321,7 +348,8 @@ class RestoreTest {
                                                         EntityType.PERSON,
                                                         anna.id().toString(),
                                                         "participants")));
-        final Event back = this.events.restoreEvent(this.editor, birth.id(), creation, null, true);
+        final Event back =
+                this.events.restoreEvent(this.editor, birth.id(), creation, null, true).value();
 
         assertThat(back.participants()).isEmpty();
         assertThat(back.place()).isEqualTo(church.id());

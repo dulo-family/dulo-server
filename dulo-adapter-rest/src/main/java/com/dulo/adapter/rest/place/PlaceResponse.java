@@ -1,8 +1,10 @@
 package com.dulo.adapter.rest.place;
 
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.domain.place.Coordinates;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.place.PlaceType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -12,21 +14,7 @@ import org.jspecify.annotations.Nullable;
 record PlaceResponse(
         String id,
         String name,
-        @Schema(
-                        allowableValues = {
-                            "address",
-                            "building",
-                            "cemetery",
-                            "city",
-                            "country",
-                            "county",
-                            "other",
-                            "parish",
-                            "region",
-                            "town",
-                            "village"
-                        })
-                String type,
+        @KeysOf(PlaceType.class) String type,
         @Nullable CoordinatesBody coordinates,
         @Schema(description = "The id of the larger place it lies in.") @Nullable String enclosedBy,
         @Schema(description = "Also the ETag; send it in If-Match to change the place.")

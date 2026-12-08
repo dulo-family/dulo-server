@@ -31,6 +31,8 @@ import com.dulo.domain.user.UserId;
 import com.dulo.domain.user.UserStatus;
 import com.dulo.service.DuloApplication;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -141,6 +143,7 @@ abstract class AbstractApiIT {
     @Autowired UnitOfWork unitOfWork;
     @Autowired ChangeEventRepository changeEvents;
     @Autowired BuildProperties build;
+    @Autowired SessionFactory sessionFactory;
 
     /**
      * Points the server at a database container. Call it from each subclass's
@@ -1786,6 +1789,347 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void responsesSummarizeTheRecordsTheyLinkTo() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-related-admin");
+        this.enableFeatures(admin, "people", "places", "families", "events", "audit-log");
+        final String lucia =
+                this.createId(
+                        admin,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Lucía\", \"surname\":"
+                                + " \"Hernández\"}], \"sex\": \"female\", \"notes\": \"Long notes\"}");
+        final String diego =
+                this.createId(
+                        admin,
+                        "/api/v1/people",
+                        "{\"names\": [{\"type\": \"birth\", \"given\": \"Diego\", \"surname\":"
+                                + " \"Ramírez\"}], \"sex\": \"male\"}");
+        final String sofia =
+                this.createId(admin, "/api/v1/people", "{\"names\": [], \"sex\": \"female\"}");
+        final String mexico =
+                this.createId(
+                        admin, "/api/v1/places", "{\"name\": \"Mexico\", \"type\": \"country\"}");
+        final String jalisco =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Jalisco\", \"type\": \"region\", \"enclosedBy\": \""
+                                + mexico
+                                + "\"}");
+        final String guadalajara =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Guadalajara\", \"type\": \"city\", \"enclosedBy\": \""
+                                + jalisco
+                                + "\"}");
+        // Of Lucía's births, the earliest dated one counts.
+        this.createId(admin, "/api/v1/events", this.birthOf(lucia, "1891"));
+        this.createId(admin, "/api/v1/events", this.birthOf(lucia, null));
+        final String birth =
+                this.createId(
+                        admin,
+                        "/api/v1/events",
+                        "{\"type\": \"birth\", \"date\": {\"modifier\": \"about\", \"start\":"
+                                + " {\"year\": 1890}}, \"participants\": [{\"person\": \""
+                                + lucia
+                                + "\", \"role\": \"principal\"}]}");
+        this.createId(
+                admin,
+                "/api/v1/events",
+                "{\"type\": \"death\", \"date\": {\"modifier\": \"exact\", \"start\": {\"year\":"
+                        + " 1950}}, \"participants\": [{\"person\": \""
+                        + lucia
+                        + "\", \"role\": \"principal\"}]}");
+
+        // A family: its partners and children, with their lifespans.
+        final HttpResponse<String> createdFamily =
+                this.call(
+                        "POST",
+                        "/api/v1/families",
+                        admin,
+                        "{\"partners\": [\""
+                                + lucia
+                                + "\", \""
+                                + diego
+                                + "\"], \"relationshipType\": \"married\", \"children\":"
+                                + " [{\"person\": \""
+                                + sofia
+                                + "\", \"relation\": \"birth\"}]}");
+        assertThat(createdFamily.statusCode()).as(createdFamily.body()).isEqualTo(201);
+        final JsonNode familyRelated = JSON.readTree(createdFamily.body()).path("related");
+        final String family = JSON.readTree(createdFamily.body()).path("id").asString();
+        assertThat(familyRelated.path("people").propertyNames())
+                .containsExactlyInAnyOrder(lucia, diego, sofia);
+        final JsonNode luciaSummary = familyRelated.path("people").path(lucia);
+        assertThat(luciaSummary.path("names").get(0).path("given").asString()).isEqualTo("Lucía");
+        assertThat(luciaSummary.path("sex").asString()).isEqualTo("female");
+        assertThat(luciaSummary.has("notes")).isFalse();
+        assertThat(luciaSummary.path("birth").path("modifier").asString()).isEqualTo("about");
+        assertThat(luciaSummary.path("birth").path("start").path("year").asInt()).isEqualTo(1890);
+        assertThat(luciaSummary.path("death").path("start").path("year").asInt()).isEqualTo(1950);
+        assertThat(familyRelated.path("people").path(diego).path("birth").isNull()).isTrue();
+        assertThat(familyRelated.path("families").isEmpty()).isTrue();
+        assertThat(familyRelated.path("places").isEmpty()).isTrue();
+        assertThat(familyRelated.path("events").isEmpty()).isTrue();
+
+        // An event: its participants, its family with the partners, and its place with every place
+        // around it.
+        final String marriage =
+                "{\"type\": \"marriage\", \"place\": \""
+                        + guadalajara
+                        + "\", \"family\": \""
+                        + family
+                        + "\", \"participants\": [{\"person\": \""
+                        + lucia
+                        + "\", \"role\": \"principal\"}, {\"person\": \""
+                        + sofia
+                        + "\", \"role\": \"witness\"}]}";
+        final HttpResponse<String> createdEvent =
+                this.call("POST", "/api/v1/events", admin, marriage);
+        assertThat(createdEvent.statusCode()).as(createdEvent.body()).isEqualTo(201);
+        final String eventId = JSON.readTree(createdEvent.body()).path("id").asString();
+        final String eventPath = "/api/v1/events/" + eventId;
+        for (final HttpResponse<String> response :
+                List.of(
+                        createdEvent,
+                        this.get(eventPath, admin),
+                        this.call(
+                                "PUT",
+                                eventPath,
+                                admin,
+                                marriage.replace("witness", "other"),
+                                "If-Match",
+                                "\"0\""))) {
+            assertThat(response.statusCode()).as(response.body()).isLessThan(300);
+            final JsonNode related = JSON.readTree(response.body()).path("related");
+            assertThat(related.path("people").propertyNames())
+                    .containsExactlyInAnyOrder(lucia, sofia, diego);
+            assertThat(related.path("families").path(family).path("relationshipType").asString())
+                    .isEqualTo("married");
+            assertThat(
+                            related.path("families")
+                                    .path(family)
+                                    .path("partners")
+                                    .valueStream()
+                                    .map(JsonNode::asString))
+                    .containsExactly(lucia, diego);
+            assertThat(related.path("families").path(family).has("children")).isFalse();
+            assertThat(related.path("places").propertyNames())
+                    .containsExactlyInAnyOrder(guadalajara, jalisco, mexico);
+            assertThat(related.path("places").path(jalisco).path("name").asString())
+                    .isEqualTo("Jalisco");
+            assertThat(related.path("places").path(jalisco).path("enclosedBy").asString())
+                    .isEqualTo(mexico);
+            assertThat(related.path("places").path(mexico).path("enclosedBy").isNull()).isTrue();
+        }
+
+        // Restoring answers with the related records too.
+        final String creation =
+                JSON.readTree(this.get(eventPath + "/history?order=asc", admin).body())
+                        .path("items")
+                        .get(0)
+                        .path("id")
+                        .asString();
+        final HttpResponse<String> restored =
+                this.call(
+                        "POST",
+                        eventPath + "/restore",
+                        admin,
+                        "{\"eventId\": \"" + creation + "\"}",
+                        "If-Match",
+                        "\"1\"");
+        assertThat(restored.statusCode()).as(restored.body()).isEqualTo(200);
+        assertThat(JSON.readTree(restored.body()).path("related").path("places").propertyNames())
+                .hasSize(3);
+
+        // A place: the places around it. A person links to nothing.
+        assertThat(
+                        JSON.readTree(this.get("/api/v1/places/" + guadalajara, admin).body())
+                                .path("related")
+                                .path("places")
+                                .propertyNames())
+                .containsExactlyInAnyOrder(jalisco, mexico);
+        final JsonNode person = JSON.readTree(this.get("/api/v1/people/" + lucia, admin).body());
+        assertThat(person.path("notes").asString()).isEqualTo("Long notes");
+        assertThat(person.path("related").path("people").isEmpty()).isTrue();
+
+        // A list page shares one set of related records among its items.
+        final JsonNode page = this.page("/api/v1/events?person=" + lucia, admin);
+        assertThat(page.path("items")).hasSize(5);
+        assertThat(page.path("items").get(0).has("related")).isFalse();
+        assertThat(page.path("related").path("people").propertyNames())
+                .containsExactlyInAnyOrder(lucia, sofia, diego);
+        assertThat(page.path("related").path("places").propertyNames()).hasSize(3);
+        assertThat(
+                        this.page("/api/v1/families?member=" + sofia, admin)
+                                .path("related")
+                                .path("people")
+                                .propertyNames())
+                .containsExactlyInAnyOrder(lucia, diego, sofia);
+
+        // A deletion that needs confirmation names what it unlinks, events included.
+        final HttpResponse<String> linked =
+                this.call("DELETE", "/api/v1/people/" + diego, admin, null, "If-Match", "\"0\"");
+        assertThat(linked.statusCode()).isEqualTo(409);
+        final JsonNode linkedRelated = JSON.readTree(linked.body()).path("related");
+        assertThat(linkedRelated.path("families").propertyNames()).containsExactly(family);
+        assertThat(linkedRelated.path("people").propertyNames())
+                .containsExactlyInAnyOrder(lucia, diego);
+        final HttpResponse<String> placeLinks =
+                this.call(
+                        "DELETE",
+                        "/api/v1/places/" + guadalajara,
+                        admin,
+                        null,
+                        "If-Match",
+                        "\"0\"");
+        assertThat(placeLinks.statusCode()).isEqualTo(409);
+        final JsonNode placeRelated = JSON.readTree(placeLinks.body()).path("related");
+        final JsonNode event = placeRelated.path("events").path(eventId);
+        assertThat(event.path("type").asString()).isEqualTo("marriage");
+        assertThat(event.path("participants").findValuesAsString("person"))
+                .containsExactly(lucia, sofia);
+        assertThat(event.has("description")).isFalse();
+        assertThat(placeRelated.path("people").propertyNames())
+                .containsExactlyInAnyOrder(lucia, sofia);
+
+        // A restore that can't bring links back names what's left; records that are gone are not.
+        assertThat(
+                        this.call(
+                                        "DELETE",
+                                        "/api/v1/people/" + sofia + "?confirmed=true",
+                                        admin,
+                                        null,
+                                        "If-Match",
+                                        "\"0\"")
+                                .statusCode())
+                .isEqualTo(204);
+        final HttpResponse<String> conflict =
+                this.call(
+                        "POST",
+                        eventPath + "/restore",
+                        admin,
+                        "{\"eventId\": \"" + creation + "\"}",
+                        "If-Match",
+                        this.get(eventPath, admin).headers().firstValue("ETag").orElseThrow());
+        assertThat(conflict.statusCode()).as(conflict.body()).isEqualTo(409);
+        assertThat(problemType(conflict)).isEqualTo("urn:dulo:problem:restore-conflict");
+        assertThat(JSON.readTree(conflict.body()).path("links").findValuesAsString("entityId"))
+                .containsExactly(sofia);
+        assertThat(JSON.readTree(conflict.body()).path("related").path("people").isEmpty())
+                .isTrue();
+
+        // Types whose feature is off are left out, and without events there are no lifespans.
+        this.enableFeatures(admin, "people", "families", "events");
+        final JsonNode withoutPlaces = JSON.readTree(this.get(eventPath, admin).body());
+        assertThat(withoutPlaces.path("place").asString()).isEqualTo(guadalajara);
+        assertThat(withoutPlaces.path("related").path("places").isEmpty()).isTrue();
+        assertThat(withoutPlaces.path("related").path("families").propertyNames())
+                .containsExactly(family);
+        this.enableFeatures(admin, "people", "families");
+        final JsonNode withoutEvents =
+                JSON.readTree(this.get("/api/v1/families/" + family, admin).body());
+        assertThat(withoutEvents.path("related").path("people").path(lucia).path("birth").isNull())
+                .isTrue();
+        this.enableFeatures(admin, "families");
+        assertThat(
+                        JSON.readTree(this.get("/api/v1/families/" + family, admin).body())
+                                .path("related")
+                                .path("people")
+                                .isEmpty())
+                .isTrue();
+    }
+
+    @Test
+    void bodiesMissingRequiredMembersAreValidationProblems() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-missing-members-admin");
+        this.enableFeatures(admin, "people", "places", "families", "events");
+        // Jackson leaves missing members null, whatever the records declare.
+        for (final String[] request :
+                new String[][] {
+                    {"/api/v1/people", "{\"sex\": \"male\"}"},
+                    {"/api/v1/people", "{\"names\": [{\"given\": \"Emma\"}], \"sex\": \"female\"}"},
+                    {"/api/v1/places", "{\"name\": \"Lyon\"}"},
+                    {
+                        "/api/v1/places",
+                        "{\"name\": \"Lyon\", \"type\": \"city\", \"coordinates\": {}}"
+                    },
+                    {"/api/v1/families", "{\"partners\": []}"},
+                    {"/api/v1/events", "{\"participants\": []}"},
+                    {"/api/v1/events", "{\"type\": \"birth\", \"participants\": [{}]}"},
+                    {"/api/v1/events", "{\"type\": \"birth\", \"participants\": [], \"date\": {}}"},
+                    {
+                        "/api/v1/events",
+                        "{\"type\": \"birth\", \"participants\": [], \"date\":"
+                                + " {\"modifier\": \"exact\", \"start\": {}}}"
+                    }
+                }) {
+            final HttpResponse<String> response = this.call("POST", request[0], admin, request[1]);
+            assertThat(response.statusCode()).as(request[1]).isEqualTo(400);
+            assertThat(problemType(response))
+                    .as(request[1])
+                    .isEqualTo("urn:dulo:problem:validation");
+        }
+    }
+
+    @Test
+    void relatedRecordsTakeAFixedNumberOfQueries() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-related-queries-admin");
+        this.enableFeatures(admin, "people", "places", "events");
+        final String country =
+                this.createId(
+                        admin, "/api/v1/places", "{\"name\": \"France\", \"type\": \"country\"}");
+        final String region =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Bretagne\", \"type\": \"region\", \"enclosedBy\": \""
+                                + country
+                                + "\"}");
+        final String city =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Rennes\", \"type\": \"city\", \"enclosedBy\": \""
+                                + region
+                                + "\"}");
+        for (int i = 0; i < 50; i++) {
+            final String person =
+                    this.createId(
+                            admin,
+                            "/api/v1/people",
+                            "{\"names\": [{\"type\": \"birth\", \"given\": \"Jean\", \"surname\":"
+                                    + " \"Martin "
+                                    + i
+                                    + "\"}], \"sex\": \"male\"}");
+            this.createId(
+                    admin,
+                    "/api/v1/events",
+                    "{\"type\": \"birth\", \"date\": {\"modifier\": \"exact\", \"start\":"
+                            + " {\"year\": "
+                            + (1900 + i)
+                            + "}}, \"place\": \""
+                            + city
+                            + "\", \"participants\": [{\"person\": \""
+                            + person
+                            + "\", \"role\": \"principal\"}]}");
+        }
+        final String events = "/api/v1/events?place=" + city + "&limit=";
+        final JsonNode page = this.page(events + 50, admin);
+        assertThat(page.path("items")).hasSize(50);
+        assertThat(page.path("related").path("people").propertyNames()).hasSize(50);
+        assertThat(page.path("related").path("places").propertyNames()).hasSize(3);
+
+        // Batched reads: a page of 50 takes as many queries as one of 5.
+        assertThat(this.statements(events + 50, admin))
+                .isEqualTo(this.statements(events + 5, admin));
+    }
+
+    @Test
     void restoreLifecycle() throws Exception {
         this.completeSetupIfPending();
         final String admin = this.signInAsAdmin("it-restore-admin");
@@ -2191,6 +2535,19 @@ abstract class AbstractApiIT {
                         .header("Accept", "text/html")
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** The number of SQL statements a request for the page takes. */
+    private long statements(final String path, final String accessToken) throws Exception {
+        final Statistics statistics = this.sessionFactory.getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            final long before = statistics.getPrepareStatementCount();
+            this.page(path, accessToken);
+            return statistics.getPrepareStatementCount() - before;
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
     }
 
     /** Completes the setup as "it-root" unless an earlier test did. */

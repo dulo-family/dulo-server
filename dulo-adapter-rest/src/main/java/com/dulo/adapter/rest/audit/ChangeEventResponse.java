@@ -1,6 +1,9 @@
 package com.dulo.adapter.rest.audit;
 
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.domain.audit.ChangeEvent;
+import com.dulo.domain.audit.ChangeKind;
+import com.dulo.domain.audit.EntityType;
 import com.dulo.domain.audit.FieldChange;
 import com.dulo.domain.audit.Link;
 
@@ -16,15 +19,14 @@ public record ChangeEventResponse(
         String id,
         @Schema(description = "When the change happened.") Instant at,
         @Schema(description = "The id of the user who made the change.") String actor,
-        @Schema(allowableValues = {"event", "family", "person", "place", "role", "tree", "user"})
-                String entityType,
+        @KeysOf(EntityType.class) String entityType,
         @Schema(description = "The record's id; for roles, the role key.") String entityId,
         @Schema(
                         description =
                                 "The record's version after the change; for a deletion, its last"
                                         + " version.")
                 long entityVersion,
-        @Schema(allowableValues = {"created", "changed", "deleted", "restored"}) String kind,
+        @KeysOf(ChangeKind.class) String kind,
         @Schema(description = "Shared by the changes of one action.") String correlationId,
         @Schema(
                         description =

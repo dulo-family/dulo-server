@@ -4,15 +4,21 @@ import com.dulo.adapter.rest.audit.ChangeEventResponse;
 import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.error.LinksProblem;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
+import com.dulo.adapter.rest.related.PageWithRelated;
+import com.dulo.adapter.rest.related.WithRelated;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.person.port.in.ManagePeopleUseCase;
+import com.dulo.core.related.port.in.RelatedRecords;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.person.Person;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.PersonSort;
+import com.dulo.domain.shared.SortOrder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -82,10 +88,12 @@ class PeopleController {
         this.people = people;
     }
 
-    private static ResponseEntity<PersonResponse> withETag(final Person person) {
-        return ResponseEntity.ok()
-                .eTag(Versions.etag(person.version()))
-                .body(PersonResponse.from(person));
+    private static WithRelated<PersonResponse> withRelated(final Person person) {
+        return WithRelated.of(PersonResponse.from(person), RelatedRecords.none());
+    }
+
+    private static ResponseEntity<WithRelated<PersonResponse>> withETag(final Person person) {
+        return ResponseEntity.ok().eTag(Versions.etag(person.version())).body(withRelated(person));
     }
 
     @Operation(
@@ -95,40 +103,39 @@ class PeopleController {
                             + " without a name come first. In pages.")
     @ApiResponse(responseCode = "200", description = "One page of people")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<PersonResponse> people(
+    PageWithRelated<PersonResponse> people(
             final Principal principal,
             @Parameter(
                             description =
                                     "Only people whose names contain every word of this text."
                                             + " All names and all their parts count."
                                             + ListParameters.SEARCH_DESCRIPTION)
-                    @RequestParam(name = "q", required = false)
+                    @RequestParam(name = "q")
                     final @Nullable String search,
             @Parameter(
                             description =
                                     "`given`: given name, then surname. `surname`: surname, then"
                                             + " given name. Accents don't count, and Cyrillic"
-                                            + " names come after Latin ones.",
-                            schema = @Schema(allowableValues = {"given", "surname"}))
+                                            + " names come after Latin ones.")
+                    @KeysOf(PersonSort.class)
                     @RequestParam(defaultValue = "given")
                     final String sort,
-            @Parameter(
-                            description = ListParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = ListParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
                     final int limit) {
-        return PageResponse.from(
+        return PageWithRelated.from(
                 this.people.people(
                         Callers.id(principal),
                         search,
                         ListParameters.page(PersonSort.class, sort, order, after, limit)),
-                PersonResponse::from);
+                PersonResponse::from,
+                RelatedRecords.none());
     }
 
     @Operation(summary = "Get a person")
@@ -148,7 +155,7 @@ class PeopleController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PersonResponse> person(
+    ResponseEntity<WithRelated<PersonResponse>> person(
             final Principal principal, @PathVariable final String id) {
         return withETag(this.people.person(Callers.id(principal), PersonId.parse(id)));
     }
@@ -170,12 +177,12 @@ class PeopleController {
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PersonResponse> createPerson(
+    ResponseEntity<WithRelated<PersonResponse>> createPerson(
             final Principal principal, @RequestBody final PersonRequest request) {
         final Person person = this.people.createPerson(Callers.id(principal), request.toContent());
         return ResponseEntity.created(URI.create(BASE + "/" + person.id()))
                 .eTag(Versions.etag(person.version()))
-                .body(PersonResponse.from(person));
+                .body(withRelated(person));
     }
 
     @Operation(
@@ -220,7 +227,7 @@ class PeopleController {
             path = "/{id}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PersonResponse> replacePerson(
+    ResponseEntity<WithRelated<PersonResponse>> replacePerson(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -228,7 +235,7 @@ class PeopleController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final PersonRequest request) {
         return withETag(
@@ -258,11 +265,11 @@ class PeopleController {
             description =
                     "Other records refer to the person and the deletion isn't confirmed. The"
                             + " problem type is `urn:dulo:problem:has-links`. Its `links` member"
-                            + " lists the references a confirmed deletion removes.",
+                            + " lists the references a confirmed deletion removes; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -290,7 +297,7 @@ class PeopleController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Delete them even if other records refer to them.")
                     @RequestParam(defaultValue = "false")
@@ -336,11 +343,11 @@ class PeopleController {
             description =
                     "Some links can't come back and the restore isn't confirmed. The problem type"
                             + " is `urn:dulo:problem:restore-conflict`. Its `links` member lists"
-                            + " them: the other record and the field.",
+                            + " them: the other record and the field; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -363,7 +370,7 @@ class PeopleController {
             path = "/{id}/restore",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<PersonResponse> restorePerson(
+    ResponseEntity<WithRelated<PersonResponse>> restorePerson(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -372,7 +379,7 @@ class PeopleController {
                             description =
                                     "The version you saw, from the ETag. Required while the"
                                             + " person exists; leave it out for a deleted one.")
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Restore even if some links can't come back.")
                     @RequestParam(defaultValue = "false")
@@ -412,22 +419,17 @@ class PeopleController {
     PageResponse<ChangeEventResponse> personHistory(
             final Principal principal,
             @PathVariable final String id,
-            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
                     final @Nullable String actor,
-            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION) @RequestParam
                     final @Nullable Instant from,
-            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION) @RequestParam
                     final @Nullable Instant to,
-            @Parameter(
-                            description = HistoryParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = HistoryParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)

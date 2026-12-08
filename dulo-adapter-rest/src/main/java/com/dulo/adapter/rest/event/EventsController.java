@@ -4,19 +4,27 @@ import com.dulo.adapter.rest.audit.ChangeEventResponse;
 import com.dulo.adapter.rest.audit.HistoryParameters;
 import com.dulo.adapter.rest.audit.RestoreRequest;
 import com.dulo.adapter.rest.caller.Callers;
+import com.dulo.adapter.rest.error.LinksProblem;
+import com.dulo.adapter.rest.genealogy.EventTypes;
+import com.dulo.adapter.rest.openapi.KeysOf;
 import com.dulo.adapter.rest.openapi.SecuritySchemes;
 import com.dulo.adapter.rest.paging.ListParameters;
 import com.dulo.adapter.rest.paging.PageResponse;
+import com.dulo.adapter.rest.related.PageWithRelated;
+import com.dulo.adapter.rest.related.WithRelated;
 import com.dulo.adapter.rest.version.Versions;
 import com.dulo.core.event.port.in.ManageEventsUseCase;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventFilter;
+import com.dulo.core.related.port.in.Related;
 import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
 import com.dulo.domain.event.EventSort;
+import com.dulo.domain.event.EventType;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.place.PlaceId;
+import com.dulo.domain.shared.SortOrder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -85,10 +93,10 @@ class EventsController {
         this.events = events;
     }
 
-    private static ResponseEntity<EventResponse> withETag(final Event event) {
+    private static ResponseEntity<WithRelated<EventResponse>> withETag(final Related<Event> event) {
         return ResponseEntity.ok()
-                .eTag(Versions.etag(event.version()))
-                .body(EventResponse.from(event));
+                .eTag(Versions.etag(event.value().version()))
+                .body(WithRelated.from(event, EventResponse::from));
     }
 
     @Operation(
@@ -98,32 +106,30 @@ class EventsController {
                             + " both orders. In pages.")
     @ApiResponse(responseCode = "200", description = "One page of events")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    PageResponse<EventResponse> events(
+    PageWithRelated<EventResponse> events(
             final Principal principal,
-            @Parameter(description = "Only events this person took part in.")
-                    @RequestParam(required = false)
+            @Parameter(description = "Only events this person took part in.") @RequestParam
                     final @Nullable String person,
-            @Parameter(description = "Only events at this place.") @RequestParam(required = false)
+            @Parameter(description = "Only events at this place.") @RequestParam
                     final @Nullable String place,
-            @Parameter(description = "Only events of this family.") @RequestParam(required = false)
+            @Parameter(description = "Only events of this family.") @RequestParam
                     final @Nullable String family,
-            @Parameter(description = "Only events of this type: " + EventTypes.DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = "Only events of this type.")
+                    @KeysOf(EventType.class)
+                    @RequestParam
                     final @Nullable String type,
             @Parameter(
                             description =
                                     "`date`: the date, the start of a range; undated events last."
-                                            + " `created`: when the event was added.",
-                            schema = @Schema(allowableValues = {"created", "date"}))
+                                            + " `created`: when the event was added.")
+                    @KeysOf(EventSort.class)
                     @RequestParam(defaultValue = "date")
                     final String sort,
-            @Parameter(
-                            description = ListParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = ListParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
@@ -134,7 +140,7 @@ class EventsController {
                         place == null ? null : PlaceId.parse(place),
                         family == null ? null : FamilyId.parse(family),
                         type == null ? null : EventTypes.parse(type));
-        return PageResponse.from(
+        return PageWithRelated.from(
                 this.events.events(
                         Callers.id(principal),
                         filter,
@@ -159,7 +165,8 @@ class EventsController {
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<EventResponse> event(final Principal principal, @PathVariable final String id) {
+    ResponseEntity<WithRelated<EventResponse>> event(
+            final Principal principal, @PathVariable final String id) {
         return withETag(this.events.event(Callers.id(principal), EventId.parse(id)));
     }
 
@@ -182,12 +189,13 @@ class EventsController {
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<EventResponse> createEvent(
+    ResponseEntity<WithRelated<EventResponse>> createEvent(
             final Principal principal, @RequestBody final EventRequest request) {
-        final Event event = this.events.createEvent(Callers.id(principal), request.toContent());
-        return ResponseEntity.created(URI.create(BASE + "/" + event.id()))
-                .eTag(Versions.etag(event.version()))
-                .body(EventResponse.from(event));
+        final Related<Event> event =
+                this.events.createEvent(Callers.id(principal), request.toContent());
+        return ResponseEntity.created(URI.create(BASE + "/" + event.value().id()))
+                .eTag(Versions.etag(event.value().version()))
+                .body(WithRelated.from(event, EventResponse::from));
     }
 
     @Operation(
@@ -232,7 +240,7 @@ class EventsController {
             path = "/{id}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<EventResponse> replaceEvent(
+    ResponseEntity<WithRelated<EventResponse>> replaceEvent(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -240,7 +248,7 @@ class EventsController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @RequestBody final EventRequest request) {
         return withETag(
@@ -289,7 +297,7 @@ class EventsController {
                             name = HttpHeaders.IF_MATCH,
                             description = Versions.IF_MATCH_DESCRIPTION,
                             required = true)
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch) {
         this.events.deleteEvent(
                 Callers.id(principal), EventId.parse(id), Versions.fromIfMatch(ifMatch));
@@ -327,11 +335,11 @@ class EventsController {
             description =
                     "Some links can't come back and the restore isn't confirmed. The problem type"
                             + " is `urn:dulo:problem:restore-conflict`. Its `links` member lists"
-                            + " them: the other record and the field.",
+                            + " them: the other record and the field; `related` summarizes the records they name.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+                            schema = @Schema(implementation = LinksProblem.class)))
     @ApiResponse(
             responseCode = "412",
             description =
@@ -354,7 +362,7 @@ class EventsController {
             path = "/{id}/restore",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<EventResponse> restoreEvent(
+    ResponseEntity<WithRelated<EventResponse>> restoreEvent(
             final Principal principal,
             @PathVariable final String id,
             @Parameter(
@@ -363,7 +371,7 @@ class EventsController {
                             description =
                                     "The version you saw, from the ETag. Required while the"
                                             + " event exists; leave it out for a deleted one.")
-                    @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+                    @RequestHeader(HttpHeaders.IF_MATCH)
                     final @Nullable String ifMatch,
             @Parameter(description = "Restore even if some links can't come back.")
                     @RequestParam(defaultValue = "false")
@@ -403,22 +411,17 @@ class EventsController {
     PageResponse<ChangeEventResponse> eventHistory(
             final Principal principal,
             @PathVariable final String id,
-            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.ACTOR_DESCRIPTION) @RequestParam
                     final @Nullable String actor,
-            @Parameter(description = HistoryParameters.FROM_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.FROM_DESCRIPTION) @RequestParam
                     final @Nullable Instant from,
-            @Parameter(description = HistoryParameters.TO_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = HistoryParameters.TO_DESCRIPTION) @RequestParam
                     final @Nullable Instant to,
-            @Parameter(
-                            description = HistoryParameters.ORDER_DESCRIPTION,
-                            schema = @Schema(allowableValues = {"asc", "desc"}))
+            @Parameter(description = HistoryParameters.ORDER_DESCRIPTION)
+                    @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = HistoryParameters.DEFAULT_ORDER)
                     final String order,
-            @Parameter(description = ListParameters.AFTER_DESCRIPTION)
-                    @RequestParam(required = false)
+            @Parameter(description = ListParameters.AFTER_DESCRIPTION) @RequestParam
                     final @Nullable String after,
             @Parameter(description = PageResponse.LIMIT_DESCRIPTION)
                     @RequestParam(defaultValue = PageResponse.DEFAULT_LIMIT)
