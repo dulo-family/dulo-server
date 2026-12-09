@@ -1236,6 +1236,24 @@ abstract class AbstractApiIT {
                                 .path("items"))
                 .isEmpty();
 
+        // Only some types, as many as given.
+        final JsonNode counties =
+                JSON.readTree(this.get("/api/v1/places?q=" + token + "&type=county", admin).body());
+        assertThat(counties.path("items").findValuesAsString("id")).containsExactly(countyId);
+        assertThat(counties.path("total").asLong()).isEqualTo(1);
+        assertThat(
+                        JSON.readTree(
+                                        this.get(
+                                                        "/api/v1/places?q="
+                                                                + token
+                                                                + "&type=county&type=village",
+                                                        admin)
+                                                .body())
+                                .path("items")
+                                .findValuesAsString("id"))
+                .containsExactly(countyId, townId);
+        assertThat(this.get("/api/v1/places?type=planet", admin).statusCode()).isEqualTo(400);
+
         // Accents and alphabets don't count; desc reverses the order.
         assertThat(
                         JSON.readTree(

@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 class PlaceServiceTest {
 
@@ -115,6 +116,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 null,
                                 null,
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 2))
                         .value();
         final CursorPage<Place> second =
@@ -123,6 +125,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 null,
                                 null,
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 2))
                         .value();
 
@@ -137,6 +140,7 @@ class PlaceServiceTest {
                                         this.editor,
                                         " BER ",
                                         null,
+                                        Set.of(),
                                         PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
                                 .value()
                                 .items())
@@ -147,6 +151,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 null,
                                 null,
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, "nonsense!", 50)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() ->
@@ -154,6 +159,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 "x".repeat(101),
                                 null,
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -176,6 +182,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 null,
                                 jalisco.id(),
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 1))
                         .value();
         final CursorPage<Place> second =
@@ -184,6 +191,7 @@ class PlaceServiceTest {
                                 this.editor,
                                 null,
                                 jalisco.id(),
+                                Set.of(),
                                 PageRequest.of(PlaceSort.NAME, SortOrder.ASC, first.next(), 1))
                         .value();
 
@@ -196,6 +204,7 @@ class PlaceServiceTest {
                                         this.editor,
                                         "zap",
                                         jalisco.id(),
+                                        Set.of(),
                                         PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
                                 .value()
                                 .items())
@@ -206,10 +215,63 @@ class PlaceServiceTest {
                                         this.editor,
                                         "zap",
                                         mexico.id(),
+                                        Set.of(),
                                         PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
                                 .value()
                                 .items())
                 .isEmpty();
+    }
+
+    @Test
+    void filtersByType() {
+        final Place france =
+                this.service
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("France", PlaceType.COUNTRY, null, null))
+                        .value();
+        final Place region =
+                this.service
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent(
+                                        "Auvergne-Rhône-Alpes",
+                                        PlaceType.REGION,
+                                        null,
+                                        france.id()))
+                        .value();
+        this.service.createPlace(
+                this.editor, new PlaceContent("Lyon", PlaceType.CITY, null, region.id()));
+        final Place cemetery =
+                this.service
+                        .createPlace(
+                                this.editor,
+                                new PlaceContent("Loyasse", PlaceType.CEMETERY, null, null))
+                        .value();
+
+        final CursorPage<Place> larger =
+                this.service
+                        .places(
+                                this.editor,
+                                null,
+                                null,
+                                Set.of(PlaceType.REGION, PlaceType.COUNTRY),
+                                PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                        .value();
+
+        assertThat(larger.items()).containsExactly(region, france);
+        assertThat(larger.total()).isEqualTo(2);
+        assertThat(
+                        this.service
+                                .places(
+                                        this.editor,
+                                        "loy",
+                                        null,
+                                        Set.of(PlaceType.CEMETERY),
+                                        PageRequest.of(PlaceSort.NAME, SortOrder.ASC, null, 50))
+                                .value()
+                                .items())
+                .containsExactly(cemetery);
     }
 
     @Test
