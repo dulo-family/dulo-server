@@ -5,6 +5,7 @@ import com.dulo.core.shared.port.in.PageRequest;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceSort;
+import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.PagePosition;
 
@@ -15,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Keeps places in a map, sorted, searched and versioned like the real adapter. */
 public final class InMemoryPlaces implements PlaceRepository {
@@ -33,10 +35,12 @@ public final class InMemoryPlaces implements PlaceRepository {
     public PageRequest.Found<Place> find(
             final List<String> terms,
             final @Nullable PlaceId enclosedBy,
+            final Set<PlaceType> types,
             final PageRequest<PlaceSort> page) {
         return Pages.read(
                 this.places.values().stream()
                         .filter(p -> enclosedBy == null || enclosedBy.equals(p.enclosedBy()))
+                        .filter(p -> types.isEmpty() || types.contains(p.type()))
                         .filter(p -> terms.stream().allMatch(p.searchKey()::contains))
                         .toList(),
                 p -> new PagePosition(p.sortName(), p.id().value()),

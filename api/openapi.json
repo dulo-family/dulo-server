@@ -2635,6 +2635,18 @@
             "type" : [ "string", "null" ]
           }
         }, {
+          "description" : "Only places of these types; repeat it for several, such as `type=county&type=region`. Leave it out for all.",
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+            }
+          }
+        }, {
           "description" : "`asc` (the default): A to Z, oldest first. `desc`: the other way.",
           "in" : "query",
           "name" : "order",

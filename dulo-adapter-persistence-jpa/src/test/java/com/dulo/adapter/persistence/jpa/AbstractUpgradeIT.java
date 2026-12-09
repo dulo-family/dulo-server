@@ -393,6 +393,7 @@ abstract class AbstractUpgradeIT {
                                 places.find(
                                                 List.of("balgar"),
                                                 null,
+                                                Set.of(),
                                                 new PageRequest<>(
                                                         PlaceSort.NAME, SortOrder.ASC, null, 10))
                                         .items()))
@@ -403,11 +404,23 @@ abstract class AbstractUpgradeIT {
                                 places.find(
                                                 List.of(),
                                                 null,
+                                                Set.of(),
                                                 new PageRequest<>(
                                                         PlaceSort.NAME, SortOrder.ASC, null, 10))
                                         .items()))
                 .extracting(Place::id)
                 .containsExactly(SOFIA, BULGARIA);
+        assertThat(
+                        this.read(() ->
+                                places.find(
+                                                List.of(),
+                                                null,
+                                                Set.of(PlaceType.COUNTRY, PlaceType.REGION),
+                                                new PageRequest<>(
+                                                        PlaceSort.NAME, SortOrder.ASC, null, 10))
+                                        .items()))
+                .extracting(Place::id)
+                .containsExactly(BULGARIA);
     }
 
     @Test
@@ -438,6 +451,7 @@ abstract class AbstractUpgradeIT {
                                         places.find(
                                                 List.of(),
                                                 null,
+                                                Set.of(),
                                                 new PageRequest<>(
                                                         PlaceSort.NAME, SortOrder.ASC, null, 1)))
                                 .total())

@@ -16,6 +16,8 @@ import com.dulo.domain.user.UserId;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Set;
+
 /**
  * Lists, reads and changes places. Needs the {@code places} feature, with the access each method
  * names. Records and pages come with summaries of the records they link to, of the types the caller
@@ -29,6 +31,7 @@ public interface ManagePlacesUseCase {
      * @param search words that the name must all contain, ignoring case and accents, and matching
      *     across Cyrillic and Latin letters; null for all
      * @param enclosedBy only the places that lie directly in this place; null for all
+     * @param types only places of these types; empty for all
      * @throws IllegalArgumentException for a search longer than {@link
      *     com.dulo.domain.shared.SearchText#MAX_SEARCH_LENGTH}
      * @throws com.dulo.domain.access.AccessDeniedException if the caller may not view places
@@ -37,6 +40,7 @@ public interface ManagePlacesUseCase {
             UserId caller,
             @Nullable String search,
             @Nullable PlaceId enclosedBy,
+            Set<PlaceType> types,
             PageRequest<PlaceSort> page);
 
     /**

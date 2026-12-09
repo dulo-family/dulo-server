@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 class PlacePersistenceAdapter implements PlaceRepository {
 
@@ -60,10 +61,17 @@ class PlacePersistenceAdapter implements PlaceRepository {
     public PageRequest.Found<Place> find(
             final List<String> terms,
             final @Nullable PlaceId enclosedBy,
+            final Set<PlaceType> types,
             final PageRequest<PlaceSort> page) {
         final Keyset keyset = new Keyset();
         if (enclosedBy != null) {
             keyset.where("p.enclosedBy = :enclosedBy", Map.of("enclosedBy", enclosedBy.toString()));
+        }
+        // "in" needs at least one value.
+        if (!types.isEmpty()) {
+            keyset.where(
+                    "p.type in :types",
+                    Map.of("types", types.stream().map(PlaceType::key).sorted().toList()));
         }
         for (int i = 0; i < terms.size(); i++) {
             keyset.where(

@@ -35,6 +35,7 @@ import com.dulo.domain.feature.Feature;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceSort;
+import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.ConcurrentModificationException;
 import com.dulo.domain.shared.CursorPage;
 import com.dulo.domain.shared.NotFoundException;
@@ -98,13 +99,16 @@ public class PlaceService implements ManagePlacesUseCase {
             final UserId caller,
             final @Nullable String search,
             final @Nullable PlaceId enclosedBy,
+            final Set<PlaceType> types,
             final PageRequest<PlaceSort> page) {
         final List<String> terms = SearchText.terms(search);
         return this.unitOfWork.read(() -> {
             final Grant grant = this.accessPolicy.grant(caller, Feature.PLACES, Access.VIEW);
             return this.related.withPage(
                     grant,
-                    page.page(this.places.find(terms, enclosedBy, page), PlaceService::position),
+                    page.page(
+                            this.places.find(terms, enclosedBy, types, page),
+                            PlaceService::position),
                     RecordIds::linkedFrom);
         });
     }

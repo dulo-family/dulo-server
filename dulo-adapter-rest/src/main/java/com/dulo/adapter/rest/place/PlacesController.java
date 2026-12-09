@@ -18,6 +18,7 @@ import com.dulo.domain.audit.ChangeSort;
 import com.dulo.domain.place.Place;
 import com.dulo.domain.place.PlaceId;
 import com.dulo.domain.place.PlaceSort;
+import com.dulo.domain.place.PlaceType;
 import com.dulo.domain.shared.SortOrder;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +50,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.security.Principal;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 @Tag(
         name = "Places",
@@ -116,6 +119,13 @@ class PlacesController {
                                             + " those towns.")
                     @RequestParam
                     final @Nullable String enclosedBy,
+            @Parameter(
+                            description =
+                                    "Only places of these types; repeat it for several, such as"
+                                            + " `type=county&type=region`. Leave it out for all.")
+                    @KeysOf(PlaceType.class)
+                    @RequestParam(name = "type", required = false)
+                    final @Nullable List<String> types,
             @Parameter(description = ListParameters.ORDER_DESCRIPTION)
                     @KeysOf(SortOrder.class)
                     @RequestParam(defaultValue = "asc")
@@ -130,6 +140,7 @@ class PlacesController {
                         Callers.id(principal),
                         search,
                         enclosedBy == null ? null : PlaceId.parse(enclosedBy),
+                        PlaceTypes.parse(Optional.ofNullable(types).orElse(List.of())),
                         ListParameters.page(PlaceSort.NAME, order, after, limit)),
                 PlaceResponse::from);
     }
