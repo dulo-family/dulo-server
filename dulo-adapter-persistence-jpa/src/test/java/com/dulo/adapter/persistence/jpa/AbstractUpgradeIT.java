@@ -528,13 +528,14 @@ abstract class AbstractUpgradeIT {
     @Test
     void keepsThePlaces() {
         assertThat(this.read(() -> this.bean(PlaceRepository.class).find(BULGARIA)))
-                .contains(new Place(BULGARIA, "България", PlaceType.COUNTRY, null, null, 0));
+                .contains(new Place(BULGARIA, "България", PlaceType.COUNTRY, null, null, null, 0));
         assertThat(this.read(() -> this.bean(PlaceRepository.class).find(SOFIA)))
                 .contains(
                         new Place(
                                 SOFIA,
                                 "Sofia",
                                 PlaceType.CITY,
+                                null,
                                 new Coordinates(42.6977, 23.3219),
                                 BULGARIA,
                                 2));

@@ -60,7 +60,7 @@ class EventServiceTest {
                     .placeService()
                     .createPlace(
                             this.editor,
-                            new PlaceContent("St. Anna", PlaceType.BUILDING, null, null))
+                            new PlaceContent("St. Anna", PlaceType.BUILDING, null, null, null))
                     .value()
                     .id();
 

@@ -83,7 +83,7 @@ class RelatedRecordsReaderTest {
     }
 
     private Place place(final String name, final PlaceType type, final @Nullable PlaceId in) {
-        return this.tree.places().save(Place.create(name, type, null, in));
+        return this.tree.places().save(Place.create(name, type, null, null, in));
     }
 
     private Event event(

@@ -1350,6 +1350,79 @@ abstract class AbstractApiIT {
     }
 
     @Test
+    void placesLieInMunicipalitiesAndOtherPlacesSayWhatTheyAre() throws Exception {
+        this.completeSetupIfPending();
+        final String admin = this.signInAsAdmin("it-place-types-admin");
+        this.enableFeatures(admin, "places", "audit-log");
+        final String token = UUID.randomUUID().toString().substring(0, 8);
+        final String okolia =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Габрово "
+                                + token
+                                + "\", \"type\": \"other\","
+                                + " \"customType\": \" околия \"}");
+        final String obshtina =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Габрово "
+                                + token
+                                + "\", \"type\": \"municipality\","
+                                + " \"enclosedBy\": \""
+                                + okolia
+                                + "\"}");
+        final String city =
+                this.createId(
+                        admin,
+                        "/api/v1/places",
+                        "{\"name\": \"Габрово "
+                                + token
+                                + "\", \"type\": \"city\","
+                                + " \"enclosedBy\": \""
+                                + obshtina
+                                + "\"}");
+
+        // The custom type is read back trimmed, also in the summaries of related places.
+        final JsonNode read = JSON.readTree(this.get("/api/v1/places/" + okolia, admin).body());
+        assertThat(read.path("customType").asString()).isEqualTo("околия");
+        final JsonNode related =
+                JSON.readTree(this.get("/api/v1/places/" + city, admin).body())
+                        .path("related")
+                        .path("places");
+        assertThat(related.path(obshtina).path("type").asString()).isEqualTo("municipality");
+        assertThat(related.path(obshtina).path("customType").isNull()).isTrue();
+        assertThat(related.path(okolia).path("customType").asString()).isEqualTo("околия");
+        assertThat(this.ids("/api/v1/places?type=municipality&q=" + token, admin))
+                .containsExactly(obshtina);
+        final JsonNode created =
+                JSON.readTree(this.get("/api/v1/places/" + okolia + "/history", admin).body())
+                        .path("items")
+                        .get(0);
+        assertThat(created.path("changes").findValuesAsString("field")).contains("customType");
+
+        // Only other places have one, of at most 100 characters.
+        final HttpResponse<String> namedCity =
+                this.call(
+                        "POST",
+                        "/api/v1/places",
+                        admin,
+                        "{\"name\": \"Gabrovo\", \"type\": \"city\", \"customType\": \"град\"}");
+        assertThat(namedCity.statusCode()).isEqualTo(400);
+        assertThat(problemType(namedCity)).isEqualTo("urn:dulo:problem:validation");
+        final HttpResponse<String> tooLong =
+                this.call(
+                        "POST",
+                        "/api/v1/places",
+                        admin,
+                        "{\"name\": \"Gabrovo\", \"type\": \"other\", \"customType\": \""
+                                + "x".repeat(101)
+                                + "\"}");
+        assertThat(tooLong.statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void familiesAreFoundByTheNamesOfTheirPartners() throws Exception {
         this.completeSetupIfPending();
         final String admin = this.signInAsAdmin("it-family-search-admin");

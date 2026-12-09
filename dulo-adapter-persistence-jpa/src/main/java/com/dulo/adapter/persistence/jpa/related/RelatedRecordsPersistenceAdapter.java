@@ -81,7 +81,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                 select p.enclosed_by from place p join around a on p.id = a.id
                 where p.enclosed_by is not null
             )
-            select p.id, p.name, p.type, p.enclosed_by
+            select p.id, p.name, p.type, p.enclosed_by, p.custom_type
             from place p
             join around a on a.id = p.id
             """;
@@ -267,6 +267,7 @@ class RelatedRecordsPersistenceAdapter implements RelatedRecordsRepository {
                             id,
                             required(row, 1),
                             known("place type", required(row, 2), PlaceType::fromKey),
+                            text(row, 4),
                             enclosedBy == null ? null : PlaceId.parse(enclosedBy),
                             false));
         }

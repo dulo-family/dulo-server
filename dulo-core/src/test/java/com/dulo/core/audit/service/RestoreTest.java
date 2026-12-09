@@ -244,19 +244,20 @@ class RestoreTest {
                 this.places
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("Land", PlaceType.COUNTRY, null, null))
+                                new PlaceContent("Land", PlaceType.COUNTRY, null, null, null))
                         .value();
         final Place county =
                 this.places
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("Kreis", PlaceType.COUNTY, null, country.id()))
+                                new PlaceContent(
+                                        "Kreis", PlaceType.COUNTY, null, null, country.id()))
                         .value();
         final Place town =
                 this.places
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("Stadt", PlaceType.TOWN, null, county.id()))
+                                new PlaceContent("Stadt", PlaceType.TOWN, null, null, county.id()))
                         .value();
         final Event birth = this.events.createEvent(this.editor, event(county.id(), null)).value();
         this.places.deletePlace(this.editor, county.id(), county.version(), true);
@@ -322,7 +323,7 @@ class RestoreTest {
                 this.places
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("Kirche", PlaceType.BUILDING, null, null))
+                                new PlaceContent("Kirche", PlaceType.BUILDING, null, null, null))
                         .value();
         final Event birth =
                 this.events

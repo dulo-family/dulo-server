@@ -45,7 +45,7 @@ class PlaceServiceTest {
     private final UserId editor = this.tree.user(Role.EDITOR);
 
     private static PlaceContent content(final String name, final @Nullable PlaceId enclosedBy) {
-        return new PlaceContent(name, PlaceType.TOWN, null, enclosedBy);
+        return new PlaceContent(name, PlaceType.TOWN, null, null, enclosedBy);
     }
 
     @Test
@@ -57,6 +57,7 @@ class PlaceServiceTest {
                                 new PlaceContent(
                                         "Kreis Mitte",
                                         PlaceType.COUNTY,
+                                        null,
                                         new Coordinates(48.2, 11.5),
                                         null))
                         .value();
@@ -228,7 +229,7 @@ class PlaceServiceTest {
                 this.service
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("France", PlaceType.COUNTRY, null, null))
+                                new PlaceContent("France", PlaceType.COUNTRY, null, null, null))
                         .value();
         final Place region =
                 this.service
@@ -238,15 +239,16 @@ class PlaceServiceTest {
                                         "Auvergne-Rhône-Alpes",
                                         PlaceType.REGION,
                                         null,
+                                        null,
                                         france.id()))
                         .value();
         this.service.createPlace(
-                this.editor, new PlaceContent("Lyon", PlaceType.CITY, null, region.id()));
+                this.editor, new PlaceContent("Lyon", PlaceType.CITY, null, null, region.id()));
         final Place cemetery =
                 this.service
                         .createPlace(
                                 this.editor,
-                                new PlaceContent("Loyasse", PlaceType.CEMETERY, null, null))
+                                new PlaceContent("Loyasse", PlaceType.CEMETERY, null, null, null))
                         .value();
 
         final CursorPage<Place> larger =

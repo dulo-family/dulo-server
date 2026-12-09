@@ -49,6 +49,7 @@ public final class PlaceFields implements RestorableFields<Place> {
         final Map<String, @Nullable Object> fields = new LinkedHashMap<>();
         fields.put("name", place.name());
         fields.put("type", place.type().key());
+        fields.put("customType", place.customType());
         fields.put(
                 "coordinates",
                 coordinates == null
@@ -81,6 +82,7 @@ public final class PlaceFields implements RestorableFields<Place> {
                 FieldReader.text(fields, "name"),
                 FieldReader.constant(
                         FieldReader.text(fields, "type"), "place type", PlaceType::fromKey),
+                FieldReader.optionalText(fields, "customType"),
                 coordinates == null
                         ? null
                         : new Coordinates(

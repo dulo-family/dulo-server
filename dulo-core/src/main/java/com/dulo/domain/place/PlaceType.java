@@ -12,6 +12,7 @@ public enum PlaceType {
     CITY,
     COUNTRY,
     COUNTY,
+    MUNICIPALITY,
     OTHER,
     PARISH,
     REGION,

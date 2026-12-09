@@ -129,6 +129,7 @@ public class PlaceService implements ManagePlacesUseCase {
                     Place.create(
                             content.name(),
                             content.type(),
+                            content.customType(),
                             content.coordinates(),
                             content.enclosedBy());
             this.checkEnclosure(place);
@@ -153,6 +154,7 @@ public class PlaceService implements ManagePlacesUseCase {
                             id,
                             content.name(),
                             content.type(),
+                            content.customType(),
                             content.coordinates(),
                             content.enclosedBy(),
                             existing.version());
@@ -259,6 +261,7 @@ public class PlaceService implements ManagePlacesUseCase {
                                     id,
                                     target.name(),
                                     target.type(),
+                                    target.customType(),
                                     target.coordinates(),
                                     target.enclosedBy(),
                                     current.map(Place::version).orElse(0L)));

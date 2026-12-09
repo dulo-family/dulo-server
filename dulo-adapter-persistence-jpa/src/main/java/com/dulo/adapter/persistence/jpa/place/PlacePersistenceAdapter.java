@@ -47,6 +47,7 @@ class PlacePersistenceAdapter implements PlaceRepository {
                         .orElseThrow(() ->
                                 new IllegalStateException(
                                         "Unknown place type '%s'".formatted(entity.getType()))),
+                entity.getCustomType(),
                 latitude == null || longitude == null ? null : new Coordinates(latitude, longitude),
                 enclosedBy == null ? null : PlaceId.parse(enclosedBy),
                 entity.getVersion());
@@ -118,6 +119,7 @@ class PlacePersistenceAdapter implements PlaceRepository {
         entity.setSortName(place.sortName());
         entity.setSearchKey(place.searchKey());
         entity.setType(place.type().key());
+        entity.setCustomType(place.customType());
         entity.setCoordinates(
                 coordinates == null ? null : coordinates.latitude(),
                 coordinates == null ? null : coordinates.longitude());

@@ -63,7 +63,9 @@ class HistoryRelatedReaderTest {
     }
 
     private Place place(final String name, final PlaceType type, final @Nullable PlaceId in) {
-        return this.places.createPlace(this.editor, new PlaceContent(name, type, null, in)).value();
+        return this.places
+                .createPlace(this.editor, new PlaceContent(name, type, null, null, in))
+                .value();
     }
 
     private Family couple(final Person one, final Person other) {

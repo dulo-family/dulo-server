@@ -73,11 +73,17 @@ class RestorableFieldsTest {
     void places() {
         final Place place =
                 Place.create(
-                        "Dorf", PlaceType.VILLAGE, new Coordinates(48, 11.25), PlaceId.newId());
+                        "Dorf",
+                        PlaceType.VILLAGE,
+                        null,
+                        new Coordinates(48, 11.25),
+                        PlaceId.newId());
 
         assertThat(roundTrip(PlaceFields.INSTANCE, place)).isEqualTo(place);
-        final Place bare = Place.create("Land", PlaceType.COUNTRY, null, null);
+        final Place bare = Place.create("Land", PlaceType.COUNTRY, null, null, null);
         assertThat(roundTrip(PlaceFields.INSTANCE, bare)).isEqualTo(bare);
+        final Place other = Place.create("Gabrovo", PlaceType.OTHER, "околия", null, null);
+        assertThat(roundTrip(PlaceFields.INSTANCE, other)).isEqualTo(other);
     }
 
     @Test

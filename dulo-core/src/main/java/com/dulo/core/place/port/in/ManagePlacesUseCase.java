@@ -122,6 +122,7 @@ public interface ManagePlacesUseCase {
     record PlaceContent(
             String name,
             PlaceType type,
+            @Nullable String customType,
             @Nullable Coordinates coordinates,
             @Nullable PlaceId enclosedBy) {}
 }
