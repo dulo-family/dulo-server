@@ -20,6 +20,8 @@ public record PlaceSummaryResponse(
         String id,
         String name,
         @KeysOf(PlaceType.class) String type,
+        @Schema(description = "What kind of place it is, for the type `other` only.")
+                @Nullable String customType,
         @Schema(description = "The id of the larger place it lies in.") @Nullable String enclosedBy,
         @Schema(description = RelatedResponse.DELETED_DESCRIPTION) boolean deleted) {
 
@@ -28,6 +30,7 @@ public record PlaceSummaryResponse(
                 place.id().toString(),
                 place.name(),
                 place.type().key(),
+                place.customType(),
                 Optional.ofNullable(place.enclosedBy()).map(PlaceId::toString).orElse(null),
                 place.deleted());
     }

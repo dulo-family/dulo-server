@@ -2643,7 +2643,7 @@
             "type" : [ "array", "null" ],
             "items" : {
               "type" : "string",
-              "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+              "enum" : [ "address", "building", "cemetery", "city", "country", "county", "municipality", "other", "parish", "region", "town", "village" ]
             }
           }
         }, {
@@ -4610,6 +4610,10 @@
               "type" : "null"
             } ]
           },
+          "customType" : {
+            "type" : [ "string", "null" ],
+            "description" : "What kind of place it is, for the type `other` only."
+          },
           "enclosedBy" : {
             "type" : [ "string", "null" ],
             "description" : "The id of the larger place it lies in."
@@ -4622,7 +4626,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "municipality", "other", "parish", "region", "town", "village" ]
           },
           "version" : {
             "type" : "integer",
@@ -4642,6 +4646,10 @@
               "type" : "null"
             } ]
           },
+          "customType" : {
+            "type" : [ "string", "null" ],
+            "description" : "What kind of place it is, for the type `other` only, such as a historical district."
+          },
           "enclosedBy" : {
             "type" : [ "string", "null" ],
             "description" : "The id of the larger place it lies in."
@@ -4652,7 +4660,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "municipality", "other", "parish", "region", "town", "village" ]
           }
         },
         "required" : [ "name", "type" ]
@@ -4661,6 +4669,10 @@
         "type" : "object",
         "description" : "A place, without the coordinates. The places it lies in are among the related places, up to the outermost one.",
         "properties" : {
+          "customType" : {
+            "type" : [ "string", "null" ],
+            "description" : "What kind of place it is, for the type `other` only."
+          },
           "deleted" : {
             "type" : "boolean",
             "description" : "Whether the record is deleted. Only change histories name deleted records, and show them as they were last."
@@ -4677,7 +4689,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "municipality", "other", "parish", "region", "town", "village" ]
           }
         },
         "required" : [ "deleted", "id", "name", "type" ]
@@ -5142,6 +5154,10 @@
               "type" : "null"
             } ]
           },
+          "customType" : {
+            "type" : [ "string", "null" ],
+            "description" : "What kind of place it is, for the type `other` only."
+          },
           "enclosedBy" : {
             "type" : [ "string", "null" ],
             "description" : "The id of the larger place it lies in."
@@ -5158,7 +5174,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "other", "parish", "region", "town", "village" ]
+            "enum" : [ "address", "building", "cemetery", "city", "country", "county", "municipality", "other", "parish", "region", "town", "village" ]
           },
           "version" : {
             "type" : "integer",

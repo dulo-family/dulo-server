@@ -15,6 +15,8 @@ record PlaceResponse(
         String id,
         String name,
         @KeysOf(PlaceType.class) String type,
+        @Schema(description = "What kind of place it is, for the type `other` only.")
+                @Nullable String customType,
         @Nullable CoordinatesBody coordinates,
         @Schema(description = "The id of the larger place it lies in.") @Nullable String enclosedBy,
         @Schema(description = "Also the ETag; send it in If-Match to change the place.")
@@ -27,6 +29,7 @@ record PlaceResponse(
                 place.id().toString(),
                 place.name(),
                 place.type().key(),
+                place.customType(),
                 coordinates == null ? null : CoordinatesBody.from(coordinates),
                 enclosedBy == null ? null : enclosedBy.toString(),
                 place.version());

@@ -1,0 +1,23 @@
+# What kind of place an "other place" is, such as a historical district that no type covers, as
+# custom events have (0005). Places of every other type leave it empty.
+databaseChangeLog:
+  - changeSet:
+      id: 0010-place-custom-type
+      author: dulo
+      dbms: "!sqlite"
+      changes:
+        - addColumn:
+            tableName: place
+            columns:
+              - column:
+                  name: custom_type
+                  type: varchar(100)
+  # On SQLite, Liquibase's addColumn rebuilds the table by dropping it, which the foreign keys from
+  # event and from enclosed places don't allow (see 0009). SQLite adds a nullable column in place.
+  - changeSet:
+      id: 0010-place-custom-type-sqlite
+      author: dulo
+      dbms: sqlite
+      changes:
+        - sql:
+            sql: ALTER TABLE place ADD COLUMN custom_type VARCHAR(100)

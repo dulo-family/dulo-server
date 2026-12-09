@@ -14,6 +14,11 @@ import org.jspecify.annotations.Nullable;
 record PlaceRequest(
         @Schema(example = "Plovdiv") String name,
         @KeysOf(PlaceType.class) String type,
+        @Schema(
+                        description =
+                                "What kind of place it is, for the type `other` only, such as a"
+                                        + " historical district.")
+                @Nullable String customType,
         @Nullable CoordinatesBody coordinates,
         @Schema(description = "The id of the larger place it lies in.")
                 @Nullable String enclosedBy) {
@@ -29,6 +34,7 @@ record PlaceRequest(
                         .orElseThrow(() ->
                                 new IllegalArgumentException(
                                         "Unknown place type '%s'".formatted(this.type))),
+                this.customType,
                 this.coordinates == null ? null : this.coordinates.toCoordinates(),
                 this.enclosedBy == null ? null : PlaceId.parse(this.enclosedBy));
     }

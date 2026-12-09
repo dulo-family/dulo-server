@@ -36,6 +36,10 @@ class PlaceJpaEntity {
     @Column(nullable = false, length = 20)
     private @Nullable String type;
 
+    /** What kind of place it is, for other places only. */
+    @Column(name = "custom_type", length = 100)
+    private @Nullable String customType;
+
     private @Nullable Double latitude;
 
     private @Nullable Double longitude;
@@ -77,6 +81,14 @@ class PlaceJpaEntity {
 
     void setType(final String type) {
         this.type = type;
+    }
+
+    @Nullable String getCustomType() {
+        return customType;
+    }
+
+    void setCustomType(final @Nullable String customType) {
+        this.customType = customType;
     }
 
     @Nullable Double getLatitude() {

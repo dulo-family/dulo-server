@@ -69,6 +69,7 @@ public final class InMemoryPlaces implements PlaceRepository {
                         place.id(),
                         place.name(),
                         place.type(),
+                        null,
                         place.coordinates(),
                         place.enclosedBy(),
                         isNew ? 0 : place.version() + 1);
