@@ -9,8 +9,9 @@ import java.util.function.Function;
  * One page of a list that is read in pages.
  *
  * @param next the opaque cursor that reads the following page, or null on the last page
+ * @param total how many items the list holds on all its pages, with its filters
  */
-public record CursorPage<T>(List<T> items, @Nullable String next) {
+public record CursorPage<T>(List<T> items, @Nullable String next, long total) {
 
     /** The page size when the caller doesn't ask for one. */
     public static final int DEFAULT_LIMIT = 50;
@@ -36,6 +37,6 @@ public record CursorPage<T>(List<T> items, @Nullable String next) {
 
     /** The same page with every item mapped. */
     public <R> CursorPage<R> map(final Function<? super T, ? extends R> mapper) {
-        return new CursorPage<>(items.stream().<R>map(mapper).toList(), next);
+        return new CursorPage<>(items.stream().<R>map(mapper).toList(), next, total);
     }
 }

@@ -243,7 +243,7 @@ class RelatedRecordsReaderTest {
 
     @Test
     void wrapsTheValueAndThePage() {
-        final CursorPage<Place> page = new CursorPage<>(List.of(this.jalisco), null);
+        final CursorPage<Place> page = new CursorPage<>(List.of(this.jalisco), null, 1);
 
         final Related<CursorPage<Place>> related =
                 this.reader.withPage(this.viewer, page, RecordIds::linkedFrom);

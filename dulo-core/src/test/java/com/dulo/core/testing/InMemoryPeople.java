@@ -26,7 +26,8 @@ public final class InMemoryPeople implements PersonRepository {
     }
 
     @Override
-    public List<Person> find(final List<String> terms, final PageRequest<PersonSort> page) {
+    public PageRequest.Found<Person> find(
+            final List<String> terms, final PageRequest<PersonSort> page) {
         final PersonSort sort = page.sort();
         return Pages.read(
                 this.people.values().stream()

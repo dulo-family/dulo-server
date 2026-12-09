@@ -21,7 +21,8 @@ record UserPageResponse(
                         description =
                                 "How many users match every filter but `status`, per status."
                                         + " Without filters, the totals.")
-                Counts counts) {
+                Counts counts,
+        @Schema(description = "How many users match the filters, on all pages.") long total) {
 
     static UserPageResponse from(final UserList list) {
         return new UserPageResponse(
@@ -30,7 +31,8 @@ record UserPageResponse(
                 new Counts(
                         list.counts().get(UserStatus.PENDING),
                         list.counts().get(UserStatus.ACTIVE),
-                        list.counts().get(UserStatus.DISABLED)));
+                        list.counts().get(UserStatus.DISABLED)),
+                list.page().total());
     }
 
     @Schema(name = "UserCounts")

@@ -21,14 +21,14 @@ public interface EventRepository {
 
     /**
      * A page of events, read as {@link PageRequest#readLimit()} items in the positions of {@link
-     * EventSort#position}. Null filters don't filter.
+     * EventSort#position}, and how many match on all pages. Null filters don't filter.
      *
      * @param participant only events the person took part in
      * @param place only events at the place
      * @param family only events of the family
      * @param type only events of the type
      */
-    List<Event> find(
+    PageRequest.Found<Event> find(
             @Nullable PersonId participant,
             @Nullable PlaceId place,
             @Nullable FamilyId family,

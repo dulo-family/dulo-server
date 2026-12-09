@@ -23,7 +23,8 @@ public record PageWithRelated<T>(
                                         + " last page.")
                 @Nullable String next,
         @Schema(description = "Summaries of the records the items link to, for all of them.")
-                RelatedResponse related) {
+                RelatedResponse related,
+        @Schema(description = "How many items match the filters, on all pages.") long total) {
 
     public static <D, T> PageWithRelated<T> from(
             final CursorPage<D> page,
@@ -32,7 +33,8 @@ public record PageWithRelated<T>(
         return new PageWithRelated<>(
                 page.items().stream().<T>map(mapper).toList(),
                 page.next(),
-                RelatedResponse.from(related));
+                RelatedResponse.from(related),
+                page.total());
     }
 
     /** The page, its items mapped to their responses, with the summaries. */

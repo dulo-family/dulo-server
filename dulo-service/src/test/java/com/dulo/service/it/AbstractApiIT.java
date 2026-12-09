@@ -740,6 +740,8 @@ abstract class AbstractApiIT {
         // Pages of one.
         final JsonNode first = this.page(users + "?q=shtarkov&limit=1", admin);
         assertThat(first.path("items").findValuesAsString("id")).containsExactly(zhivka);
+        assertThat(first.path("total").asLong()).isEqualTo(2);
+        assertThat(byStatus.path("total").asLong()).isEqualTo(byStatus.path("items").size());
         final JsonNode second =
                 this.page(
                         users + "?q=shtarkov&limit=1&after=" + first.path("next").asString(),
@@ -1210,6 +1212,7 @@ abstract class AbstractApiIT {
         final JsonNode found =
                 JSON.readTree(this.get("/api/v1/places?q=" + token + "&limit=1", admin).body());
         assertThat(found.path("items").findValuesAsString("id")).containsExactly(countyId);
+        assertThat(found.path("total").asLong()).isEqualTo(2);
         final JsonNode rest =
                 JSON.readTree(
                         this.get(
@@ -1221,6 +1224,8 @@ abstract class AbstractApiIT {
                                 .body());
         assertThat(rest.path("items").findValuesAsString("id")).containsExactly(townId);
         assertThat(rest.path("next").isNull()).isTrue();
+        // The total counts every page, the earlier ones too.
+        assertThat(rest.path("total").asLong()).isEqualTo(2);
         assertThat(
                         JSON.readTree(this.get("/api/v1/places?q=0%25%20" + token, admin).body())
                                 .path("items")
@@ -1532,6 +1537,7 @@ abstract class AbstractApiIT {
         final JsonNode newest = JSON.readTree(this.get(path + "/history?limit=2", admin).body());
         assertThat(newest.path("items").findValuesAsString("kind"))
                 .containsExactly("deleted", "changed");
+        assertThat(newest.path("total").asLong()).isEqualTo(3);
         assertThat(
                         JSON.readTree(
                                         this.get(
@@ -2544,7 +2550,7 @@ abstract class AbstractApiIT {
                                         query,
                                         new PageRequest<>(
                                                 ChangeSort.TIME, SortOrder.DESC, null, 10))))
-                .containsExactly(later, stored);
+                .isEqualTo(new PageRequest.Found<>(List.of(later, stored), 2));
         assertThat(
                         unitOfWork.read(() ->
                                 changeEvents.find(
@@ -2554,7 +2560,8 @@ abstract class AbstractApiIT {
                                                 SortOrder.DESC,
                                                 ChangeSort.position(later),
                                                 10))))
-                .containsExactly(stored);
+                // The total counts every page, not only those after the position.
+                .isEqualTo(new PageRequest.Found<>(List.of(stored), 2));
         assertThat(
                         unitOfWork.read(() ->
                                 changeEvents.find(
@@ -2564,7 +2571,7 @@ abstract class AbstractApiIT {
                                                 SortOrder.ASC,
                                                 ChangeSort.position(stored),
                                                 10))))
-                .containsExactly(later);
+                .isEqualTo(new PageRequest.Found<>(List.of(later), 2));
         assertThat(unitOfWork.read(() -> changeEvents.exists(EntityType.PLACE, placeId))).isTrue();
         assertThat(unitOfWork.read(() -> changeEvents.exists(EntityType.PERSON, placeId)))
                 .isFalse();

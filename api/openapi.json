@@ -4138,9 +4138,14 @@
           "related" : {
             "$ref" : "#/components/schemas/HistoryRelated",
             "description" : "The names of the users and records the changes refer to."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many changes match the filters, on all pages."
           }
         },
-        "required" : [ "items", "related" ]
+        "required" : [ "items", "related", "total" ]
       },
       "HistoryRelated" : {
         "type" : "object",
@@ -4344,9 +4349,14 @@
           "related" : {
             "$ref" : "#/components/schemas/Related",
             "description" : "Summaries of the records the items link to, for all of them."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many items match the filters, on all pages."
           }
         },
-        "required" : [ "items", "related" ]
+        "required" : [ "items", "related", "total" ]
       },
       "PageWithRelatedFamily" : {
         "type" : "object",
@@ -4364,9 +4374,14 @@
           "related" : {
             "$ref" : "#/components/schemas/Related",
             "description" : "Summaries of the records the items link to, for all of them."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many items match the filters, on all pages."
           }
         },
-        "required" : [ "items", "related" ]
+        "required" : [ "items", "related", "total" ]
       },
       "PageWithRelatedPerson" : {
         "type" : "object",
@@ -4384,9 +4399,14 @@
           "related" : {
             "$ref" : "#/components/schemas/Related",
             "description" : "Summaries of the records the items link to, for all of them."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many items match the filters, on all pages."
           }
         },
-        "required" : [ "items", "related" ]
+        "required" : [ "items", "related", "total" ]
       },
       "PageWithRelatedPlace" : {
         "type" : "object",
@@ -4404,9 +4424,14 @@
           "related" : {
             "$ref" : "#/components/schemas/Related",
             "description" : "Summaries of the records the items link to, for all of them."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many items match the filters, on all pages."
           }
         },
-        "required" : [ "items", "related" ]
+        "required" : [ "items", "related", "total" ]
       },
       "PartialDate" : {
         "type" : "object",
@@ -4952,9 +4977,14 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Opaque cursor of the next page: pass it as `after`. Null on the last page."
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many users match the filters, on all pages."
           }
         },
-        "required" : [ "counts", "items" ]
+        "required" : [ "counts", "items", "total" ]
       },
       "UserSummary" : {
         "type" : "object",

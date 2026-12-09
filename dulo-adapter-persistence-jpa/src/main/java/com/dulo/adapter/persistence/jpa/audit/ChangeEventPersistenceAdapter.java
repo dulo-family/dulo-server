@@ -103,7 +103,7 @@ class ChangeEventPersistenceAdapter implements ChangeEventRepository {
 
     /** Builds the query from the filters that are set, so every database gets plain conditions. */
     @Override
-    public List<ChangeEvent> find(
+    public PageRequest.Found<ChangeEvent> find(
             final ChangeEventQuery query, final PageRequest<ChangeSort> page) {
         final Keyset keyset =
                 new Keyset()
@@ -131,14 +131,16 @@ class ChangeEventPersistenceAdapter implements ChangeEventRepository {
             keyset.where("e.occurredAt < :to", Map.of("to", to));
         }
         // Sequences are unique, so the id never decides.
-        return keyset
-                .page(page, "e.sequence", Long::valueOf, "e.eventId")
-                .list(
-                        this.entityManager,
-                        "select e from ChangeEventJpaEntity e",
-                        ChangeEventJpaEntity.class)
-                .stream()
-                .map(ChangeEventPersistenceAdapter::toDomain)
-                .toList();
+        return new PageRequest.Found<>(
+                keyset
+                        .page(page, "e.sequence", Long::valueOf, "e.eventId")
+                        .list(
+                                this.entityManager,
+                                "select e from ChangeEventJpaEntity e",
+                                ChangeEventJpaEntity.class)
+                        .stream()
+                        .map(ChangeEventPersistenceAdapter::toDomain)
+                        .toList(),
+                keyset.count(this.entityManager, "select count(e) from ChangeEventJpaEntity e"));
     }
 }

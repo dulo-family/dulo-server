@@ -33,6 +33,9 @@ public interface ChangeEventRepository {
     /** Whether the record has any event, i.e. ever existed. */
     boolean exists(EntityType entityType, String entityId);
 
-    /** Matching events, in the page's order, read with its {@link PageRequest#readLimit()}. */
-    List<ChangeEvent> find(ChangeEventQuery query, PageRequest<ChangeSort> page);
+    /**
+     * Matching events, in the page's order, read with its {@link PageRequest#readLimit()}, and how
+     * many match on all pages.
+     */
+    PageRequest.Found<ChangeEvent> find(ChangeEventQuery query, PageRequest<ChangeSort> page);
 }

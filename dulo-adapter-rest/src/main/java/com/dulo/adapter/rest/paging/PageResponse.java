@@ -18,7 +18,8 @@ public record PageResponse<T>(
                         description =
                                 "Opaque cursor of the next page: pass it as `after`. Null on the"
                                         + " last page.")
-                @Nullable String next) {
+                @Nullable String next,
+        @Schema(description = "How many items match the filters, on all pages.") long total) {
 
     /** The OpenAPI description of the {@code limit} parameter. */
     public static final String LIMIT_DESCRIPTION = "Page size, 1 to " + CursorPage.MAX_LIMIT + ".";
@@ -32,6 +33,7 @@ public record PageResponse<T>(
 
     public static <D, T> PageResponse<T> from(
             final CursorPage<D> page, final Function<? super D, ? extends T> mapper) {
-        return new PageResponse<>(page.items().stream().<T>map(mapper).toList(), page.next());
+        return new PageResponse<>(
+                page.items().stream().<T>map(mapper).toList(), page.next(), page.total());
     }
 }

@@ -22,12 +22,14 @@ public record HistoryPageResponse(
                                         + " last page.")
                 @Nullable String next,
         @Schema(description = "The names of the users and records the changes refer to.")
-                HistoryRelatedResponse related) {
+                HistoryRelatedResponse related,
+        @Schema(description = "How many changes match the filters, on all pages.") long total) {
 
     public static HistoryPageResponse from(final HistoryPage page) {
         return new HistoryPageResponse(
                 page.changes().items().stream().map(ChangeEventResponse::from).toList(),
                 page.changes().next(),
-                HistoryRelatedResponse.from(page));
+                HistoryRelatedResponse.from(page),
+                page.changes().total());
     }
 }

@@ -30,7 +30,7 @@ public final class InMemoryPlaces implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(
+    public PageRequest.Found<Place> find(
             final List<String> terms,
             final @Nullable PlaceId enclosedBy,
             final PageRequest<PlaceSort> page) {

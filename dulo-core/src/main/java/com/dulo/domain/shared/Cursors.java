@@ -109,6 +109,7 @@ public final class Cursors {
      *
      * @param found the items, read with one more than the limit, which tells whether there is a
      *     next page
+     * @param total how many items the list holds on all its pages
      * @param position where an item lies in the sort order
      * @param list how the list is read, such as its sort and order; the cursor holds it, so that
      *     {@link #decodePosition} rejects it for a list read another way
@@ -116,17 +117,18 @@ public final class Cursors {
     public static <T> CursorPage<T> page(
             final List<T> found,
             final int limit,
+            final long total,
             final Function<T, PagePosition> position,
             final String... list) {
         if (found.size() <= limit) {
-            return new CursorPage<>(found, null);
+            return new CursorPage<>(found, null, total);
         }
         final List<T> page = found.subList(0, limit);
         final PagePosition last = position.apply(page.getLast());
         final List<String> values = new ArrayList<>(List.of(list));
         values.add(last.sortKey());
         values.add(last.id().toString());
-        return new CursorPage<>(page, encode(values.toArray(String[]::new)));
+        return new CursorPage<>(page, encode(values.toArray(String[]::new)), total);
     }
 
     private static IllegalArgumentException invalid() {

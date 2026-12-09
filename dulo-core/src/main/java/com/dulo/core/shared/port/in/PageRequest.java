@@ -48,11 +48,31 @@ public record PageRequest<S extends ListSort>(
     }
 
     /**
-     * The page of the items read with {@link #readLimit()}, with the cursor of the next page.
+     * The page of the items found with {@link #readLimit()}, with the cursor of the next page and
+     * the total.
      *
      * @param position where an item lies in the sort order
      */
-    public <T> CursorPage<T> page(final List<T> found, final Function<T, PagePosition> position) {
-        return Cursors.page(found, limit, position, sort.key(), order.key());
+    public <T> CursorPage<T> page(final Found<T> found, final Function<T, PagePosition> position) {
+        return Cursors.page(found.items(), limit, found.total(), position, sort.key(), order.key());
+    }
+
+    /**
+     * What a repository found for a page request.
+     *
+     * @param items the items after the request's position, at most its {@link #readLimit()}
+     * @param total how many items meet the filters, on all pages: the position and the limit don't
+     *     count
+     */
+    public record Found<T>(List<T> items, long total) {
+
+        public Found {
+            items = List.copyOf(items);
+        }
+
+        /** The same items, each mapped. */
+        public <R> Found<R> map(final Function<? super T, ? extends R> mapper) {
+            return new Found<>(this.items.stream().<R>map(mapper).toList(), this.total);
+        }
     }
 }

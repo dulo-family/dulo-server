@@ -61,7 +61,7 @@ public final class InMemoryChangeEvents implements ChangeEventRepository {
     }
 
     @Override
-    public List<ChangeEvent> find(
+    public PageRequest.Found<ChangeEvent> find(
             final ChangeEventQuery query, final PageRequest<ChangeSort> page) {
         return Pages.read(
                 this.events.stream()

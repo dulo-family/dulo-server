@@ -16,8 +16,11 @@ import java.util.Optional;
 /** Stores the users of this instance. */
 public interface UserRepository {
 
-    /** The matching users, in the page's order, read with its {@link PageRequest#readLimit()}. */
-    List<User> find(UserQuery query, PageRequest<UserSort> page);
+    /**
+     * The matching users, in the page's order, read with its {@link PageRequest#readLimit()}, and
+     * how many match on all pages.
+     */
+    PageRequest.Found<User> find(UserQuery query, PageRequest<UserSort> page);
 
     /** How many users match, per status; statuses without users may be missing. */
     Map<UserStatus, Long> countByStatus(UserQuery query);

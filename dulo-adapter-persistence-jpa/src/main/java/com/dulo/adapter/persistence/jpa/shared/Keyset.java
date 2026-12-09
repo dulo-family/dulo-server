@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -25,6 +26,9 @@ public final class Keyset {
 
     private final List<String> conditions = new ArrayList<>();
     private final Map<String, Object> parameters = new LinkedHashMap<>();
+    // The page's position, kept apart from the filters so that the count leaves it out.
+    private final Map<String, Object> afterParameters = new LinkedHashMap<>();
+    private @Nullable String after;
     private String orderBy = "";
     private int maxResults = Integer.MAX_VALUE;
 
@@ -43,6 +47,10 @@ public final class Keyset {
     /** The escape clause that goes with {@link #containing}. */
     public static String escape() {
         return " escape '" + ESCAPE + "'";
+    }
+
+    private static String whereClause(final List<String> conditions) {
+        return conditions.isEmpty() ? "" : " where " + String.join(" and ", conditions);
     }
 
     /** The order by clause: the sort column, then the id, both in the given order. */
@@ -76,14 +84,12 @@ public final class Keyset {
             return this;
         }
         final String beyond = order == SortOrder.ASC ? ">" : "<";
-        return this.where(
+        this.after =
                 "(%1$s %3$s :afterSort or (%1$s = :afterSort and %2$s %3$s :afterId))"
-                        .formatted(sortColumn, idColumn, beyond),
-                Map.of(
-                        "afterSort",
-                        sortValue.apply(position.sortKey()),
-                        "afterId",
-                        position.id().toString()));
+                        .formatted(sortColumn, idColumn, beyond);
+        this.afterParameters.put("afterSort", sortValue.apply(position.sortKey()));
+        this.afterParameters.put("afterId", position.id().toString());
+        return this;
     }
 
     /**
@@ -137,15 +143,34 @@ public final class Keyset {
      */
     public <E> List<E> list(
             final EntityManager entityManager, final String select, final Class<E> type) {
+        final List<String> all = new ArrayList<>(this.conditions);
+        Optional.ofNullable(this.after).ifPresent(all::add);
         final TypedQuery<E> query =
-                entityManager.createQuery(select + this.whereClause() + this.orderBy, type);
+                entityManager.createQuery(select + whereClause(all) + this.orderBy, type);
         this.parameters.forEach(query::setParameter);
+        this.afterParameters.forEach(query::setParameter);
         return query.setMaxResults(this.maxResults).getResultList();
     }
 
-    /** The conditions, joined with {@code and}, as a where clause; empty for none. */
+    /**
+     * Counts the rows that meet the conditions, on all pages: the page's position and size don't
+     * count.
+     *
+     * @param select the count without conditions: {@code select count(u) from UserJpaEntity u}
+     */
+    public long count(final EntityManager entityManager, final String select) {
+        final TypedQuery<Long> query =
+                entityManager.createQuery(select + this.whereClause(), Long.class);
+        this.parameters.forEach(query::setParameter);
+        return query.getSingleResult();
+    }
+
+    /**
+     * The conditions, joined with {@code and}, as a where clause; empty for none. The page's
+     * position isn't part of it.
+     */
     public String whereClause() {
-        return this.conditions.isEmpty() ? "" : " where " + String.join(" and ", this.conditions);
+        return whereClause(this.conditions);
     }
 
     public Map<String, Object> parameters() {

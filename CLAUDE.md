@@ -115,9 +115,10 @@ forced values through `FeatureOverridesPort`.
   it's `@Nullable`. Enum keys are listed from the enum with `@KeysOf`, never typed out in
   `allowableValues`.
 - Every list of objects is paged, filtered and sorted with a direction on the server:
-  `?q=&<filters>&sort=&order=&limit=&after=` → `{items, next}`. Use cases take a `PageRequest`
-  (`ListSort`, `SortOrder`, cursor position, limit); adapters read it with `Keyset.page`, and
-  controllers parse it with `ListParameters`. Lists are `asc` by default, change lists newest
+  `?q=&<filters>&sort=&order=&limit=&after=` → `{items, next, total}` (`total`: how many match
+  on all pages). Use cases take a `PageRequest` (`ListSort`, `SortOrder`, cursor position,
+  limit); adapters read it with `Keyset.page` and count with `Keyset.count`, and controllers parse
+  it with `ListParameters`. Lists are `asc` by default, change lists newest
   first. Rules in CONTRIBUTING.md.
 - The spec's version is the API version (`OpenApiConfiguration.API_VERSION`), not the server
   version.
