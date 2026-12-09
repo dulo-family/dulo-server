@@ -17,14 +17,16 @@ public interface FamilyRepository {
     Optional<Family> find(FamilyId id);
 
     /**
-     * A page of families, read as {@link PageRequest#readLimit()} items.
+     * A page of families, read as {@link PageRequest#readLimit()} items, and how many match on all
+     * pages.
      *
      * @param terms folded words that must each be in the {@link
      *     com.dulo.domain.person.PersonName#searchText()} of a name of one of the family's
      *     partners, not necessarily the same one; none for all
      * @param member only families with this person as a partner or child, or null for all
      */
-    List<Family> find(List<String> terms, @Nullable PersonId member, PageRequest<FamilySort> page);
+    PageRequest.Found<Family> find(
+            List<String> terms, @Nullable PersonId member, PageRequest<FamilySort> page);
 
     /** All families with the person as a partner or child, sorted by id. */
     List<Family> findWithMember(PersonId member);

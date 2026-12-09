@@ -35,7 +35,7 @@ public final class InMemoryEvents implements EventRepository {
     }
 
     @Override
-    public List<Event> find(
+    public PageRequest.Found<Event> find(
             final @Nullable PersonId participant,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,

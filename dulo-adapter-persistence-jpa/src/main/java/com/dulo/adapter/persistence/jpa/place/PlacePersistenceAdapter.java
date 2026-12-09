@@ -57,7 +57,7 @@ class PlacePersistenceAdapter implements PlaceRepository {
     }
 
     @Override
-    public List<Place> find(
+    public PageRequest.Found<Place> find(
             final List<String> terms,
             final @Nullable PlaceId enclosedBy,
             final PageRequest<PlaceSort> page) {
@@ -70,12 +70,17 @@ class PlacePersistenceAdapter implements PlaceRepository {
                     "p.searchKey like :term%d%s".formatted(i, Keyset.escape()),
                     Map.of("term" + i, Keyset.containing(terms.get(i))));
         }
-        return keyset
-                .page(page, "p.sortName", key -> key, "p.id")
-                .list(this.entityManager, "select p from PlaceJpaEntity p", PlaceJpaEntity.class)
-                .stream()
-                .map(PlacePersistenceAdapter::toDomain)
-                .toList();
+        return new PageRequest.Found<>(
+                keyset
+                        .page(page, "p.sortName", key -> key, "p.id")
+                        .list(
+                                this.entityManager,
+                                "select p from PlaceJpaEntity p",
+                                PlaceJpaEntity.class)
+                        .stream()
+                        .map(PlacePersistenceAdapter::toDomain)
+                        .toList(),
+                keyset.count(this.entityManager, "select count(p) from PlaceJpaEntity p"));
     }
 
     @Override

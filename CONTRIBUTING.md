@@ -141,9 +141,10 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
   `changed` or `deleted`. A new record type needs a `RecordFields` codec. The
   [Audit history](src/site/markdown/audit.md) page explains the design and its rules.
 - Every list of objects is paged, filtered and sorted on the server, never in the browser:
-  - one page at a time: `?limit=&after=`, answered with `{items, next}` (`CursorPage` in the
-    core, `PageResponse` in the REST adapter). `next` is an opaque cursor, null on the last page,
-    and only reads on in the sort and order it was made for;
+  - one page at a time: `?limit=&after=`, answered with `{items, next, total}` (`CursorPage` in
+    the core, `PageResponse` in the REST adapter). `next` is an opaque cursor, null on the last
+    page, and only reads on in the sort and order it was made for. `total` is how many items
+    match the filters on all pages, so clients can say "42 places" and "15 of 42 shown";
   - `sort` names a `ListSort` (an enum of the list's sort keys; one value if the list has a
     single order), and `order` is `asc` or `desc`. Lists are `asc` by default; lists of changes
     (the audit log and the histories) are newest first. Ties are broken by id, in the same
@@ -152,8 +153,10 @@ The build adds the Swagger UI files and `api/openapi.json` next to it.
     `q`: every word must be found, folded with the domain's `SearchText` and matched against a
     stored search key;
   - use cases take a `PageRequest` (sort, order, position, limit) and answer with
-    `PageRequest.page`; the persistence adapter reads it with `Keyset.page(...).list(...)`, and
-    the controller builds it with `ListParameters`.
+    `PageRequest.page`. The repository returns a `PageRequest.Found` (the items and the total):
+    the persistence adapter reads the items with `Keyset.page(...).list(...)` and the total with
+    `Keyset.count(...)`, which leaves out the page's position. The controller builds the request
+    with `ListParameters`.
 - A family tree record that refers to other records answers with their summaries in `related`, so
   clients don't read them one by one. The use case reads them in its own unit of work with
   `RelatedRecordsReader`, from the `RecordIds` the records link to, and returns `Related<T>`; the

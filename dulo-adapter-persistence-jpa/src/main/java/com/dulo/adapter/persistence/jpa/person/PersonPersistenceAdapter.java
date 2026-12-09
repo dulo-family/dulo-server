@@ -77,7 +77,8 @@ class PersonPersistenceAdapter implements PersonRepository {
     }
 
     @Override
-    public List<Person> find(final List<String> terms, final PageRequest<PersonSort> page) {
+    public PageRequest.Found<Person> find(
+            final List<String> terms, final PageRequest<PersonSort> page) {
         final Keyset keyset = new Keyset();
         // Each word in any of the person's names.
         for (int i = 0; i < terms.size(); i++) {
@@ -89,12 +90,17 @@ class PersonPersistenceAdapter implements PersonRepository {
         }
         final String sortColumn =
                 page.sort() == PersonSort.GIVEN ? "p.sortName" : "p.surnameSortName";
-        return keyset
-                .page(page, sortColumn, key -> key, "p.id")
-                .list(this.entityManager, "select p from PersonJpaEntity p", PersonJpaEntity.class)
-                .stream()
-                .map(PersonPersistenceAdapter::toDomain)
-                .toList();
+        return new PageRequest.Found<>(
+                keyset
+                        .page(page, sortColumn, key -> key, "p.id")
+                        .list(
+                                this.entityManager,
+                                "select p from PersonJpaEntity p",
+                                PersonJpaEntity.class)
+                        .stream()
+                        .map(PersonPersistenceAdapter::toDomain)
+                        .toList(),
+                keyset.count(this.entityManager, "select count(p) from PersonJpaEntity p"));
     }
 
     @Override

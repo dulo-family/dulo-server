@@ -128,6 +128,8 @@ class PlaceServiceTest {
 
         assertThat(first.items()).extracting(Place::name).containsExactly("Aachen", "Bergen");
         assertThat(second.items()).extracting(Place::name).containsExactly("Berlin", "Celle");
+        assertThat(first.total()).isEqualTo(4);
+        assertThat(second.total()).isEqualTo(4);
         assertThat(second.next()).isNull();
         assertThat(
                         this.service

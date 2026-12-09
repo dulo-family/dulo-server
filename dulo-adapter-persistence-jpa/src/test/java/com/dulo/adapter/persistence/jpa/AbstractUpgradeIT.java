@@ -261,7 +261,8 @@ abstract class AbstractUpgradeIT {
                                                         UserSort.FIRST_SIGN_IN,
                                                         SortOrder.ASC,
                                                         null,
-                                                        10))))
+                                                        10))
+                                        .items()))
                 .containsExactly(
                         new User(
                                 IVAN_USER,
@@ -313,8 +314,10 @@ abstract class AbstractUpgradeIT {
         assertThat(
                         this.read(() ->
                                 users.find(
-                                        UserQuery.all(),
-                                        new PageRequest<>(UserSort.NAME, SortOrder.ASC, null, 10))))
+                                                UserQuery.all(),
+                                                new PageRequest<>(
+                                                        UserSort.NAME, SortOrder.ASC, null, 10))
+                                        .items()))
                 .extracting(User::id)
                 .containsExactly(userId(102), userId(103), IVAN_USER);
 
@@ -322,17 +325,29 @@ abstract class AbstractUpgradeIT {
         assertThat(
                         this.read(() ->
                                 users.find(
-                                        new UserQuery(List.of("petrov", "ivan@"), null, null, null),
-                                        new PageRequest<>(
-                                                UserSort.FIRST_SIGN_IN, SortOrder.ASC, null, 10))))
+                                                new UserQuery(
+                                                        List.of("petrov", "ivan@"),
+                                                        null,
+                                                        null,
+                                                        null),
+                                                new PageRequest<>(
+                                                        UserSort.FIRST_SIGN_IN,
+                                                        SortOrder.ASC,
+                                                        null,
+                                                        10))
+                                        .items()))
                 .extracting(User::id)
                 .containsExactly(IVAN_USER);
         assertThat(
                         this.read(() ->
                                 users.find(
-                                        new UserQuery(List.of("elena"), null, null, null),
-                                        new PageRequest<>(
-                                                UserSort.FIRST_SIGN_IN, SortOrder.ASC, null, 10))))
+                                                new UserQuery(List.of("elena"), null, null, null),
+                                                new PageRequest<>(
+                                                        UserSort.FIRST_SIGN_IN,
+                                                        SortOrder.ASC,
+                                                        null,
+                                                        10))
+                                        .items()))
                 .extracting(User::id)
                 .containsExactly(userId(103));
     }
@@ -346,45 +361,95 @@ abstract class AbstractUpgradeIT {
         assertThat(
                         this.read(() ->
                                 people.find(
-                                        List.of("ivan"),
-                                        new PageRequest<>(
-                                                PersonSort.GIVEN, SortOrder.ASC, null, 10))))
+                                                List.of("ivan"),
+                                                new PageRequest<>(
+                                                        PersonSort.GIVEN, SortOrder.ASC, null, 10))
+                                        .items()))
                 .extracting(Person::id)
                 .containsExactly(MARIA, IVAN);
         assertThat(
                         this.read(() ->
                                 people.find(
-                                        List.of("petrov", "mimi"),
-                                        new PageRequest<>(
-                                                PersonSort.GIVEN, SortOrder.ASC, null, 10))))
+                                                List.of("petrov", "mimi"),
+                                                new PageRequest<>(
+                                                        PersonSort.GIVEN, SortOrder.ASC, null, 10))
+                                        .items()))
                 .extracting(Person::id)
                 .containsExactly(MARIA);
         assertThat(
                         this.read(() ->
                                 people.find(
-                                        List.of(),
-                                        new PageRequest<>(
-                                                PersonSort.SURNAME, SortOrder.DESC, null, 10))))
+                                                List.of(),
+                                                new PageRequest<>(
+                                                        PersonSort.SURNAME,
+                                                        SortOrder.DESC,
+                                                        null,
+                                                        10))
+                                        .items()))
                 .extracting(Person::id)
                 .containsExactly(IVAN, MARIA, ELENA);
         assertThat(
                         this.read(() ->
                                 places.find(
-                                        List.of("balgar"),
-                                        null,
-                                        new PageRequest<>(
-                                                PlaceSort.NAME, SortOrder.ASC, null, 10))))
+                                                List.of("balgar"),
+                                                null,
+                                                new PageRequest<>(
+                                                        PlaceSort.NAME, SortOrder.ASC, null, 10))
+                                        .items()))
                 .extracting(Place::id)
                 .containsExactly(BULGARIA);
         assertThat(
                         this.read(() ->
                                 places.find(
-                                        List.of(),
-                                        null,
-                                        new PageRequest<>(
-                                                PlaceSort.NAME, SortOrder.ASC, null, 10))))
+                                                List.of(),
+                                                null,
+                                                new PageRequest<>(
+                                                        PlaceSort.NAME, SortOrder.ASC, null, 10))
+                                        .items()))
                 .extracting(Place::id)
                 .containsExactly(SOFIA, BULGARIA);
+    }
+
+    @Test
+    void countsWhatTheListsFindOnAllPages() {
+        final PersonRepository people = this.bean(PersonRepository.class);
+        final PlaceRepository places = this.bean(PlaceRepository.class);
+        final UserRepository users = this.bean(UserRepository.class);
+
+        // One item a page: the totals are of every page, with the filters.
+        assertThat(
+                        this.read(() ->
+                                        people.find(
+                                                List.of(),
+                                                new PageRequest<>(
+                                                        PersonSort.GIVEN, SortOrder.ASC, null, 1)))
+                                .total())
+                .isEqualTo(3);
+        assertThat(
+                        this.read(() ->
+                                        people.find(
+                                                List.of("ivan"),
+                                                new PageRequest<>(
+                                                        PersonSort.GIVEN, SortOrder.ASC, null, 1)))
+                                .total())
+                .isEqualTo(2);
+        assertThat(
+                        this.read(() ->
+                                        places.find(
+                                                List.of(),
+                                                null,
+                                                new PageRequest<>(
+                                                        PlaceSort.NAME, SortOrder.ASC, null, 1)))
+                                .total())
+                .isEqualTo(2);
+        assertThat(
+                        this.read(() ->
+                                        users.find(
+                                                new UserQuery(List.of("elena"), null, null, null),
+                                                new PageRequest<>(
+                                                        UserSort.NAME, SortOrder.ASC, null, 1)))
+                                .total())
+                .isEqualTo(1);
     }
 
     @Test

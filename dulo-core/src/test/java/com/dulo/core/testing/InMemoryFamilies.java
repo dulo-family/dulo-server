@@ -39,7 +39,7 @@ public final class InMemoryFamilies implements FamilyRepository {
     }
 
     @Override
-    public List<Family> find(
+    public PageRequest.Found<Family> find(
             final List<String> terms,
             final @Nullable PersonId member,
             final PageRequest<FamilySort> page) {

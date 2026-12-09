@@ -17,13 +17,14 @@ public interface PlaceRepository {
 
     /**
      * Places sorted by {@link Place#sortName()}, then by id, in the page's order, read with its
-     * {@link PageRequest#readLimit()}.
+     * {@link PageRequest#readLimit()}, and how many match on all pages.
      *
      * @param terms folded words that must each be in the place's {@link Place#searchKey()}; none
      *     for all
      * @param enclosedBy only the places that lie directly in this place, or null for all
      */
-    List<Place> find(List<String> terms, @Nullable PlaceId enclosedBy, PageRequest<PlaceSort> page);
+    PageRequest.Found<Place> find(
+            List<String> terms, @Nullable PlaceId enclosedBy, PageRequest<PlaceSort> page);
 
     /** The places that lie directly in the place, sorted like {@link #find}. */
     List<Place> findEnclosedBy(PlaceId id);

@@ -82,7 +82,7 @@ class FamilyPersistenceAdapter implements FamilyRepository {
     }
 
     @Override
-    public List<Family> find(
+    public PageRequest.Found<Family> find(
             final List<String> terms,
             final @Nullable PersonId member,
             final PageRequest<FamilySort> page) {
@@ -98,7 +98,9 @@ class FamilyPersistenceAdapter implements FamilyRepository {
                     Map.of("term" + i, Keyset.containing(terms.get(i))));
         }
         // The only sort is by id, so the id is also the sort key.
-        return this.list(keyset.page(page, "f.id", key -> key, "f.id"));
+        return new PageRequest.Found<>(
+                this.list(keyset.page(page, "f.id", key -> key, "f.id")),
+                keyset.count(this.entityManager, "select count(f) from FamilyJpaEntity f"));
     }
 
     @Override

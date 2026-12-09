@@ -166,15 +166,18 @@ class EventPersistenceAdapter implements EventRepository {
     }
 
     @Override
-    public List<Event> find(
+    public PageRequest.Found<Event> find(
             final @Nullable PersonId participant,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
             final @Nullable EventType type,
             final PageRequest<EventSort> page) {
-        return this.list(
-                matching(participant, place, family, type)
-                        .page(page, sortColumn(page.sort(), page.order()), key -> key, "e.id"));
+        final Keyset keyset = matching(participant, place, family, type);
+        return new PageRequest.Found<>(
+                this.list(
+                        keyset.page(
+                                page, sortColumn(page.sort(), page.order()), key -> key, "e.id")),
+                keyset.count(this.entityManager, "select count(e) from EventJpaEntity e"));
     }
 
     @Override

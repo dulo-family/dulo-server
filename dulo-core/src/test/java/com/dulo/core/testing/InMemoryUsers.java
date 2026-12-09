@@ -32,7 +32,7 @@ public final class InMemoryUsers implements UserRepository {
      * test ids made in the same millisecond are in random order.
      */
     @Override
-    public List<User> find(final UserQuery query, final PageRequest<UserSort> page) {
+    public PageRequest.Found<User> find(final UserQuery query, final PageRequest<UserSort> page) {
         final List<User> sorted = new ArrayList<>(this.users.values());
         switch (page.sort()) {
             case FIRST_SIGN_IN -> {}
@@ -47,10 +47,12 @@ public final class InMemoryUsers implements UserRepository {
                 after == null
                         ? 0
                         : sorted.stream().map(u -> u.id().value()).toList().indexOf(after.id()) + 1;
-        return sorted.subList(start, sorted.size()).stream()
-                .filter(query::matches)
-                .limit(page.readLimit())
-                .toList();
+        return new PageRequest.Found<>(
+                sorted.subList(start, sorted.size()).stream()
+                        .filter(query::matches)
+                        .limit(page.readLimit())
+                        .toList(),
+                sorted.stream().filter(query::matches).count());
     }
 
     @Override

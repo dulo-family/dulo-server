@@ -113,7 +113,8 @@ Docker image: its sign-in page is `<public-url>/sign-in` and its redirect URI
 - Google sends no group claims, so Google users depend on the default role and on roles assigned
   by hand.
 - `GET /api/v1/admin/users` lists the users a page at a time: `limit` (1 to 200, 50 by default)
-  and `after`, the `next` cursor of the previous page. The answer is `{ items, next, counts }`.
+  and `after`, the `next` cursor of the previous page. The answer is
+  `{ items, next, counts, total }`; `total` is how many users match every filter, the status too.
   - `sort`: `first-sign-in` (the default), `name` (the display name, or the email without one) or
     `last-sign-in`. Users with the same value follow in the order they first signed in.
   - `order`: `asc` (the default: A to Z, oldest first) or `desc`. A `next` cursor only works with

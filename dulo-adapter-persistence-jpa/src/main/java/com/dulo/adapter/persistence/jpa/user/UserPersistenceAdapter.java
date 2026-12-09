@@ -141,14 +141,20 @@ class UserPersistenceAdapter implements UserRepository {
     }
 
     @Override
-    public List<User> find(final UserQuery query, final PageRequest<UserSort> page) {
+    public PageRequest.Found<User> find(final UserQuery query, final PageRequest<UserSort> page) {
         final UserSort sort = page.sort();
-        return conditions(query)
-                .page(page, sortColumn(sort), key -> sortValue(sort, key), "u.id")
-                .list(this.entityManager, "select u from UserJpaEntity u", UserJpaEntity.class)
-                .stream()
-                .map(UserPersistenceAdapter::toDomain)
-                .toList();
+        final Keyset keyset = conditions(query);
+        return new PageRequest.Found<>(
+                keyset
+                        .page(page, sortColumn(sort), key -> sortValue(sort, key), "u.id")
+                        .list(
+                                this.entityManager,
+                                "select u from UserJpaEntity u",
+                                UserJpaEntity.class)
+                        .stream()
+                        .map(UserPersistenceAdapter::toDomain)
+                        .toList(),
+                keyset.count(this.entityManager, "select count(u) from UserJpaEntity u"));
     }
 
     @Override

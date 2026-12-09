@@ -20,9 +20,9 @@ class CursorPageTest {
     }
 
     @Test
-    void mapsItemsAndKeepsTheCursor() {
-        final CursorPage<Integer> page = new CursorPage<>(List.of(1, 2), "next");
+    void mapsItemsAndKeepsTheCursorAndTheTotal() {
+        final CursorPage<Integer> page = new CursorPage<>(List.of(1, 2), "next", 5);
 
-        assertThat(page.map(i -> i * 10)).isEqualTo(new CursorPage<>(List.of(10, 20), "next"));
+        assertThat(page.map(i -> i * 10)).isEqualTo(new CursorPage<>(List.of(10, 20), "next", 5));
     }
 }

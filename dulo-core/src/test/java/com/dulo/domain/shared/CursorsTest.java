@@ -56,11 +56,12 @@ class CursorsTest {
         final UUID id = UUID.randomUUID();
 
         final CursorPage<String> page =
-                Cursors.page(List.of("a", "b", "c"), 2, item -> new PagePosition(item, id));
+                Cursors.page(List.of("a", "b", "c"), 2, 7, item -> new PagePosition(item, id));
 
         assertThat(page.items()).containsExactly("a", "b");
+        assertThat(page.total()).isEqualTo(7);
         assertThat(Cursors.decodePosition(page.next())).isEqualTo(new PagePosition("b", id));
-        assertThat(Cursors.page(List.of("a", "b"), 2, item -> new PagePosition(item, id)).next())
+        assertThat(Cursors.page(List.of("a", "b"), 2, 2, item -> new PagePosition(item, id)).next())
                 .isNull();
         assertThat(Cursors.decodePosition(null)).isNull();
         assertThatThrownBy(() -> Cursors.decodePosition(Cursors.encode("a", "not-a-uuid")))
@@ -74,6 +75,7 @@ class CursorsTest {
                 Cursors.page(
                                 List.of("a", "b"),
                                 1,
+                                2,
                                 item -> new PagePosition(item, id),
                                 "name",
                                 "desc")
