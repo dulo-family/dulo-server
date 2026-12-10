@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 class EventPersistenceAdapter implements EventRepository {
@@ -119,17 +120,28 @@ class EventPersistenceAdapter implements EventRepository {
 
     /** The events that match the filters; null filters don't filter. */
     private static Keyset matching(
-            final @Nullable PersonId participant,
+            final @Nullable PersonId person,
+            final Set<FamilyId> families,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
             final @Nullable EventType type) {
         final Keyset keyset = new Keyset();
-        if (participant != null) {
-            keyset.where(
+        if (person != null) {
+            final String participates =
                     "exists (select 1 from EventJpaEntity withParticipant join"
                             + " withParticipant.participants participant where withParticipant ="
-                            + " e and participant.personId = :participant)",
-                    Map.of("participant", participant.toString()));
+                            + " e and participant.personId = :participant)";
+            if (families.isEmpty()) {
+                keyset.where(participates, Map.of("participant", person.toString()));
+            } else {
+                keyset.where(
+                        "(" + participates + " or e.familyId in :partnerFamilies)",
+                        Map.of(
+                                "participant",
+                                person.toString(),
+                                "partnerFamilies",
+                                families.stream().map(FamilyId::toString).toList()));
+            }
         }
         if (place != null) {
             keyset.where("e.placeId = :place", Map.of("place", place.toString()));
@@ -156,7 +168,7 @@ class EventPersistenceAdapter implements EventRepository {
             final @Nullable PersonId participant,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family) {
-        return matching(participant, place, family, null)
+        return matching(participant, Set.of(), place, family, null)
                 .sorted("e.sortKey", "e.id", SortOrder.ASC);
     }
 
@@ -167,12 +179,13 @@ class EventPersistenceAdapter implements EventRepository {
 
     @Override
     public PageRequest.Found<Event> find(
-            final @Nullable PersonId participant,
+            final @Nullable PersonId person,
+            final Set<FamilyId> families,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
             final @Nullable EventType type,
             final PageRequest<EventSort> page) {
-        final Keyset keyset = matching(participant, place, family, type);
+        final Keyset keyset = matching(person, families, place, family, type);
         return new PageRequest.Found<>(
                 this.list(
                         keyset.page(

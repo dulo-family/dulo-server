@@ -107,13 +107,14 @@ public interface ManageEventsUseCase {
     /**
      * Which events to list. Null values don't filter.
      *
-     * @param participant only events the person took part in
+     * @param person only the person's events: those they took part in, and those of the families
+     *     they are a partner in
      * @param place only events at the place
      * @param family only events of the family
      * @param type only events of the type
      */
     record EventFilter(
-            @Nullable PersonId participant,
+            @Nullable PersonId person,
             @Nullable PlaceId place,
             @Nullable FamilyId family,
             @Nullable EventType type) {

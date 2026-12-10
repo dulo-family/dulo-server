@@ -1783,6 +1783,24 @@ abstract class AbstractApiIT {
                                                 .body())
                                 .path("items"))
                 .hasSize(1);
+        // A partner's events include those of the family, which they take part in through it.
+        final String marriage =
+                this.createId(
+                        admin,
+                        "/api/v1/events",
+                        "{\"type\": \"marriage\", \"family\": \""
+                                + family
+                                + "\", \"participants\": []}");
+        assertThat(
+                        JSON.readTree(this.get("/api/v1/events?person=" + mother, admin).body())
+                                .path("items")
+                                .findValuesAsString("id"))
+                .containsExactlyInAnyOrder(birth.path("id").asString(), marriage);
+        assertThat(
+                        JSON.readTree(this.get("/api/v1/events?person=" + child, admin).body())
+                                .path("total")
+                                .asLong())
+                .isEqualTo(1);
         assertThat(
                         JSON.readTree(this.get("/api/v1/families?member=" + child, admin).body())
                                 .path("items")

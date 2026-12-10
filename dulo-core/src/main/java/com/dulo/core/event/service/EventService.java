@@ -32,6 +32,7 @@ import com.dulo.domain.event.Event;
 import com.dulo.domain.event.EventId;
 import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.Participant;
+import com.dulo.domain.family.Family;
 import com.dulo.domain.family.FamilyId;
 import com.dulo.domain.feature.Feature;
 import com.dulo.domain.person.PersonId;
@@ -46,6 +47,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class EventService implements ManageEventsUseCase {
 
@@ -99,7 +102,8 @@ public class EventService implements ManageEventsUseCase {
                     grant,
                     page.page(
                             this.eventRecords.find(
-                                    filter.participant(),
+                                    filter.person(),
+                                    this.partnerIn(filter.person()),
                                     filter.place(),
                                     filter.family(),
                                     filter.type(),
@@ -288,6 +292,17 @@ public class EventService implements ManageEventsUseCase {
             References.requireExisting(
                     "family", List.of(family), id -> this.families.find(id).isPresent());
         }
+    }
+
+    /** The families the person is a partner in; none without a person. */
+    private Set<FamilyId> partnerIn(final @Nullable PersonId person) {
+        if (person == null) {
+            return Set.of();
+        }
+        return this.families.findWithMember(person).stream()
+                .filter(family -> family.partners().contains(person))
+                .map(Family::id)
+                .collect(Collectors.toSet());
     }
 
     private Event find(final EventId id) {

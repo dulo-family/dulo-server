@@ -108,7 +108,12 @@ class EventsController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     PageWithRelated<EventResponse> events(
             final Principal principal,
-            @Parameter(description = "Only events this person took part in.") @RequestParam
+            @Parameter(
+                            description =
+                                    "Only this person's events: those they took part in, and those"
+                                            + " of the families they are a partner in, such as"
+                                            + " their marriage.")
+                    @RequestParam
                     final @Nullable String person,
             @Parameter(description = "Only events at this place.") @RequestParam
                     final @Nullable String place,

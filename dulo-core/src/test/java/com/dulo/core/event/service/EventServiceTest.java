@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dulo.core.audit.port.in.HistoryFilter;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventContent;
 import com.dulo.core.event.port.in.ManageEventsUseCase.EventFilter;
+import com.dulo.core.family.port.in.ManageFamiliesUseCase.FamilyContent;
 import com.dulo.core.person.port.in.ManagePeopleUseCase.PersonContent;
 import com.dulo.core.place.port.in.ManagePlacesUseCase.PlaceContent;
 import com.dulo.core.related.port.in.Related;
@@ -26,7 +27,10 @@ import com.dulo.domain.event.EventSort;
 import com.dulo.domain.event.EventType;
 import com.dulo.domain.event.Participant;
 import com.dulo.domain.event.ParticipantRole;
+import com.dulo.domain.family.Child;
+import com.dulo.domain.family.ChildRelation;
 import com.dulo.domain.family.FamilyId;
+import com.dulo.domain.family.RelationshipType;
 import com.dulo.domain.person.PersonId;
 import com.dulo.domain.person.Sex;
 import com.dulo.domain.place.PlaceId;
@@ -73,6 +77,16 @@ class EventServiceTest {
                 null,
                 null,
                 List.of(new Participant(this.anna, ParticipantRole.PRINCIPAL)));
+    }
+
+    private List<Event> eventsOf(final PersonId person) {
+        return this.service
+                .events(
+                        this.editor,
+                        new EventFilter(person, null, null, null),
+                        PageRequest.of(EventSort.DATE, SortOrder.ASC, null, 50))
+                .value()
+                .items();
     }
 
     @Test
@@ -202,6 +216,59 @@ class EventServiceTest {
                                 .value()
                                 .items())
                 .isEmpty();
+    }
+
+    @Test
+    void listsAPersonsEventsWithThoseOfTheirFamilies() {
+        final PersonId husband =
+                this.tree
+                        .personService()
+                        .createPerson(this.editor, new PersonContent(List.of(), Sex.MALE, null))
+                        .id();
+        final PersonId daughter =
+                this.tree
+                        .personService()
+                        .createPerson(this.editor, new PersonContent(List.of(), Sex.FEMALE, null))
+                        .id();
+        final FamilyId family =
+                this.tree
+                        .familyService()
+                        .createFamily(
+                                this.editor,
+                                new FamilyContent(
+                                        List.of(this.anna, husband),
+                                        RelationshipType.MARRIED,
+                                        List.of(new Child(daughter, ChildRelation.BIRTH))))
+                        .value()
+                        .id();
+        final Event birth = this.service.createEvent(this.editor, this.birth(null)).value();
+        // The partners take part through the family; the witness is named.
+        final Event marriage =
+                this.service
+                        .createEvent(
+                                this.editor,
+                                new EventContent(
+                                        EventType.MARRIAGE,
+                                        null,
+                                        GenealogicalDate.exact(PartialDate.ofYear(1912)),
+                                        null,
+                                        family,
+                                        null,
+                                        List.of(
+                                                new Participant(
+                                                        daughter, ParticipantRole.WITNESS))))
+                        .value();
+
+        assertThat(this.eventsOf(this.anna)).containsExactly(marriage, birth);
+        assertThat(this.eventsOf(husband)).containsExactly(marriage);
+        // A child of the family takes no part in its events through it.
+        assertThat(this.eventsOf(daughter)).containsExactly(marriage);
+        this.service.replaceEvent(
+                this.editor,
+                marriage.id(),
+                marriage.version(),
+                new EventContent(EventType.MARRIAGE, null, null, null, family, null, List.of()));
+        assertThat(this.eventsOf(daughter)).isEmpty();
     }
 
     @Test

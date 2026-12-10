@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /** Keeps events in a map, sorted, filtered and versioned like the real adapter. */
@@ -36,7 +37,8 @@ public final class InMemoryEvents implements EventRepository {
 
     @Override
     public PageRequest.Found<Event> find(
-            final @Nullable PersonId participant,
+            final @Nullable PersonId person,
+            final Set<FamilyId> families,
             final @Nullable PlaceId place,
             final @Nullable FamilyId family,
             final @Nullable EventType type,
@@ -44,10 +46,11 @@ public final class InMemoryEvents implements EventRepository {
         return Pages.read(
                 this.events.values().stream()
                         .filter(e ->
-                                participant == null
+                                person == null
                                         || e.participants().stream()
                                                 .map(Participant::person)
-                                                .anyMatch(participant::equals))
+                                                .anyMatch(person::equals)
+                                        || e.family() != null && families.contains(e.family()))
                         .filter(e -> place == null || place.equals(e.place()))
                         .filter(e -> family == null || family.equals(e.family()))
                         .filter(e -> type == null || type == e.type())
