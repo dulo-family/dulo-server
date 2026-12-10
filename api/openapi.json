@@ -541,7 +541,7 @@
         "description" : "Sorted by date, the start of a range, by default. Undated events come last in both orders. In pages.",
         "operationId" : "events",
         "parameters" : [ {
-          "description" : "Only events this person took part in.",
+          "description" : "Only this person's events: those they took part in, and those of the families they are a partner in, such as their marriage.",
           "in" : "query",
           "name" : "person",
           "required" : false,

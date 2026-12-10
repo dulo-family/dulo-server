@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Stores the events of the tree. */
 public interface EventRepository {
@@ -23,13 +24,16 @@ public interface EventRepository {
      * A page of events, read as {@link PageRequest#readLimit()} items in the positions of {@link
      * EventSort#position}, and how many match on all pages. Null filters don't filter.
      *
-     * @param participant only events the person took part in
+     * @param person only the events the person takes part in, and with {@code families} those of
+     *     the families the person is a partner in, such as their marriage
+     * @param families the families the person is a partner in; ignored without a person
      * @param place only events at the place
      * @param family only events of the family
      * @param type only events of the type
      */
     PageRequest.Found<Event> find(
-            @Nullable PersonId participant,
+            @Nullable PersonId person,
+            Set<FamilyId> families,
             @Nullable PlaceId place,
             @Nullable FamilyId family,
             @Nullable EventType type,
